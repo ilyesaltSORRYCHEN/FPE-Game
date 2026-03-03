@@ -1,9 +1,9 @@
 local ServerScriptService = game:GetService('ServerScriptService')
-local ReplicatedStorage	  = game:GetService('ReplicatedStorage')
+local ReplicatedStorage	  = game:GetService('ReplicatedStorage') :: any
 local Players			  = game:GetService("Players")
 local PhysicsServ		  = game:GetService('PhysicsService')
 
-local Server	   = ServerScriptService.Server
+local Server	   = ServerScriptService.Server :: any
 
 local HitboxModule = require(Server.Modules.HitboxModule.HitboxService)
 local MapHandler   = require(Server.ServerSystems.InGame.Dependencies.MapHandler)
