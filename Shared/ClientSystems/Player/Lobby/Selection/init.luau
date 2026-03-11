@@ -1,38 +1,54 @@
 local Selection = {
 	["Connections"] = {};
+	
 	["Claimed Characters"] = {
 		
 	}
 }
 
-local Players = game:GetService("Players")
-local Lighting = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local SoundService = game:GetService("SoundService")
+local Players 		= game:GetService("Players")
+local Lighting 		= game:GetService("Lighting")
+local RunService    = game:GetService("RunService")
+local TweenService  = game:GetService("TweenService")
+local SoundService  = game:GetService("SoundService")
+local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Assets = ReplicatedStorage.Shared:WaitForChild("Assets")
-
-local Sounds = Assets:FindFirstChild("Sounds")
+local Assets = ReplicatedStorage.Shared.Assets
+local CharacterSelectionRemote = ReplicatedStorage.Shared.Remotes.CharacterSelect
+local Sounds = Assets.Sounds
 
 local SelectionUtils = require(script.SelectionUtility)
-local Util = require(ReplicatedStorage.Shared.Utilities.Utilities)
-local Types = require(ReplicatedStorage.Shared.SharedTypes)
-local ClientActor = require(ReplicatedStorage.Shared.ClientSystems.Player.Actor.ClientActor)
+local SelectionFX    = require(script.SelectionEffects)
+local SelectionConfig = require(script.SelectionConfig)
+local Util 			 = require(ReplicatedStorage.Shared.Utilities.Utilities)
+local Types			 = require(ReplicatedStorage.Shared.SharedTypes)
+local ClientActor 	 = require(ReplicatedStorage.Shared.ClientSystems.Player.Actor.ClientActor)
 
-function lerp(a, b, c)
-	return a + (b - a) * c
-end
-Selection.IsActive = false
+local Player	= Players.LocalPlayer
+local PlayerGui = Player.PlayerGui
+local Camera 	= workspace.CurrentCamera
+local Lobby  = PlayerGui.Lobby.Lobby
+
+
+Selection["Server Function Requests"] = {
+	["Failed To Lock"] = function()
+		Sounds.SFX.RecordScratch:Play()
+	end,
+	["Locked"] = function(PlayerName, CharName : Types.CharacterName)
+		Selection.CharacterLocked(PlayerName, CharName)
+	end,
+
+};
+
+
 
 function Selection.CharacterLocked(PlayerName : string, CharacterName : Types.CharacterName)
-	local Player = Players.LocalPlayer
-	local PlayerGui = Player.PlayerGui
 	local SelectionUi = PlayerGui.InRound:FindFirstChild("Selection") :: typeof(script.Selection)
 	local SelectionPlayers     = SelectionUi.Frame.Players
 --local Characters = PlayerGui	
-	local SelectionPlayerBar = SelectionPlayers[ClientActor.GetActorDataFromName(CharacterName, "Type")]
+	local ActorType = ClientActor.GetActorDataFromName(CharacterName, "Type")
+	local SelectionPlayerBar = SelectionPlayers[ActorType]
 	local NewIcon : Frame = SelectionPlayerBar:FindFirstChild("Template"):Clone()
 	NewIcon.Parent 		   = SelectionPlayerBar
 	NewIcon.Character.Text = CharacterName
@@ -51,22 +67,60 @@ function Selection.UpdateTimer(Time : number)
 end;
 
 
-function Selection.CharacterCycleHandler()
+local function updateCurrentChar(SelectedFrame  : typeof(script.Selection.Frame.Selected), currentindex : number, Characters : {[number] : string})
+	SelectedFrame.Character.Text = Characters[currentindex]
+	for CharName in Selection["Claimed Characters"] do 
+		if CharName == Characters[currentindex] then
+			print('someone is already on this')
+		end;
+	end;
+end;
+
+
+function Selection.CharacterCycleHandler(SelectedFrame : typeof(script.Selection.Frame.Selected), Characters : {[number] : string})
+	local CurrIndex : number = 1
+	SelectedFrame.Character.Text = Characters[CurrIndex]
+	
+	Selection.Connections["Character Cycling"] = UserInputService.InputBegan:Connect(function(inp)
+		if inp.KeyCode == Enum.KeyCode.Left then 
+			if CurrIndex == 1 then 
+				CurrIndex = #Characters
+			else 
+				CurrIndex -= 1
+			end;
+			SelectedFrame.Character.Text = Characters[CurrIndex]
+			updateCurrentChar(SelectedFrame, CurrIndex, Characters)
+		elseif inp.KeyCode == Enum.KeyCode.Right then
+			if CurrIndex == #Characters then 
+				CurrIndex = 1
+			else 
+				CurrIndex += 1
+			end;
+			SelectedFrame.Character.Text = Characters[CurrIndex]
+			updateCurrentChar(SelectedFrame, CurrIndex, Characters)
+		elseif inp.KeyCode == Enum.KeyCode.Space and not Selection["Claimed Characters"][Characters[CurrIndex]] then 
+			CharacterSelectionRemote:FireServer(Characters[CurrIndex])
+		end;
+		
+	end)
+	
 	
 end;
 
 
 
 
-function Selection.StartSelection(MapName : string, IsExe : boolean)
-	local Player = Players.LocalPlayer
-	local PlayerGui = Player.PlayerGui
-	local Camera = workspace.CurrentCamera
+function Selection.StartSelection(MapName : string, IsExe : boolean, Characters)
 	local MainGui = PlayerGui:WaitForChild("InRound")
 	local Looped = false
+	local FXConnections = Selection.Connections
 	
-	local Lobby  = PlayerGui.Lobby.Lobby
 	local Frame = script.Selection:Clone()
+	local Images		 = Frame.Frame.Images
+	local Gradients		 = Images.Gradients
+	local TopGradient    = Gradients.TopGradient
+	local BottomGradient = Gradients.TopGradient
+
 	Frame.Frame.Map.Text = MapName
 	Selection.Frame = Frame
 
@@ -74,12 +128,14 @@ function Selection.StartSelection(MapName : string, IsExe : boolean)
 	Frame.Visible = true
 	Frame.Frame.Visible = false
 
-	TweenService:Create(Frame.Frame.Images.Gradients.TopGradient, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true), {
-		["ImageTransparency"] = 0.45;
-	}):Play()
-	TweenService:Create(Frame.Frame.Images.Gradients.BottomGradient, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, -1, true), {
-		["ImageTransparency"] = 0.15;
-	}):Play()
+
+	SelectionFX.Gradient(TopGradient, BottomGradient)
+	
+
+	CharacterSelectionRemote.OnClientEvent:Connect(function(Event : "Locked" | "Failed To Lock", LockedCharacter : Types.CharacterName?, PlayerName : string)
+			Selection["Server Function Requests"][Event](PlayerName, LockedCharacter)
+	end)
+	
 	local TopBar	 = Frame.Frame.CinematicBars:FindFirstChild("Top")
 	local BottomBar  = Frame.Frame.CinematicBars:FindFirstChild("Bottom")
 
@@ -90,9 +146,7 @@ function Selection.StartSelection(MapName : string, IsExe : boolean)
 		Player:SetAttribute("Selection", true)
 		
 		Frame.Transitions.Fade.Visible = true
-		TweenService:Create(Frame.Transitions.Fade, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-			["BackgroundTransparency"] = 0;
-		}):Play()
+		SelectionFX.FadeInBlack(Frame.Transitions.Fade)
 
 		TweenService:Create(Sounds.Music.Lobby, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
 			["Volume"] = 0;
@@ -101,6 +155,7 @@ function Selection.StartSelection(MapName : string, IsExe : boolean)
 
 	local SelectHandler = Frame.Frame.Selected	
 	
+	Selection.CharacterCycleHandler(SelectHandler, Characters)
 	SelectionUtils.SetSelectionColors(SelectHandler, IsExe)
 
 	task.delay(3, function() -- Transition In
@@ -129,45 +184,28 @@ function Selection.StartSelection(MapName : string, IsExe : boolean)
 				Frame.Frame.Countdown.Text = `Waiting for Others... ({ReplicatedStorage.Timer.Value})`
 			end)]]
 
-			Selection.Connections.ConstantMovement = RunService.RenderStepped:Connect(function()
-				TopBar.Position -= UDim2.fromScale(-0.001, 0)
-				BottomBar.Position += UDim2.fromScale(-0.001, 0)
-
-				if TopBar.Position.X.Scale >= 0.001 and BottomBar.Position.X.Scale <= -0.5 and not Looped then
-					TopBar.Position = TopBarOriginalPosition
-					BottomBar.Position = BottomBarOriginalPosition
-					Looped = true
-				else
-					Looped = false
-				end
-			end)
-
-			Selection.Connections.Camera = RunService.RenderStepped:Connect(function(dt: number)
-				local sin = math.sin(tick() * 3) * 0.4
-				local cos = math.cos(tick() * 2) * 0.2
-
-				workspace.CurrentCamera.CFrame *= CFrame.Angles(math.rad(sin * 0.1), math.rad(cos * 0.07), math.rad(sin * 0.3))
-
-				Camera.FieldOfView = Camera.FieldOfView + (60 - Camera.FieldOfView) * 0.1
-				--Camera.CFrame = workspace.CurrentCamera.CFrame
-			end)
+			SelectionFX.ConstantMoving(FXConnections, TopBar, BottomBar, TopBarOriginalPosition, BottomBarOriginalPosition)
+			SelectionFX.CameraSwaying(FXConnections)
 
 			task.delay(1, function() -- Transition Out
 				Sounds.SFX.Bleep:Play()
 				task.delay(1, function()
 					Sounds.SFX.Woosh:Play()
 					
-					TweenService:Create(Frame.Transitions.Slide, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-						["Position"] = UDim2.fromScale(0.5, -0.5);
-					}):Play()
-
-					TweenService:Create(Frame.Frame.Map, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-						["Position"] = UDim2.fromScale(0.5, 0.06);
-						["Size"] = UDim2.fromScale(0.355, 0.1);
-					}):Play()
+					SelectionFX.Transition(Frame)
 				end)
 			end)
 		end)
+end;
+
+
+function Selection.EndSelection()
+	local SelectionUi = PlayerGui.InRound:FindFirstChild("Selection") :: typeof(script.Selection)
+	SelectionUi:Destroy()
+	for key in Selection["Claimed Characters"] do 
+		Selection["Claimed Characters"][key] = nil
+	end;
+	Util.DisconnectConnections(Selection.Connections)
 end;
 
 return Selection

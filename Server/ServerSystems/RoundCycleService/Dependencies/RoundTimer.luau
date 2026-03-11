@@ -32,8 +32,8 @@ local RoundTimer   = {}
 
 
 --Creating roundtimer properties.
-RoundTimer.RoundSignals			= {} :: {[number] : Signal.Signal}
-RoundTimer.OnRoundStateSwitched = (Signal.new() :: Signal.Signal)
+RoundTimer.RoundSignals			= {} :: {[number] : Signal}
+RoundTimer.OnRoundStateSwitched = (Signal.new() :: Signal)
 
 RoundTimer.TimeRemaining = (1			  :: number)
 RoundTimer._paused 		 = (false		  :: boolean)
@@ -108,8 +108,10 @@ function RoundTimer:IsPaused() : (boolean)
 end;
 
 --Just wanted an excuse to use type functions xd
-type function GetRoundState() : ("Intermission" | "Selection" | "In Round" | "Aftergame" )
+--[[type function GetRoundState() : ("Intermission" | "Selection" | "In Round" | "Aftergame" )
 	
-end;
+end;]]
+
+type Signal = Signal.Signal
 
 return RoundTimer

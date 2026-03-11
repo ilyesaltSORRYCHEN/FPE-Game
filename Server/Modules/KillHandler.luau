@@ -33,7 +33,7 @@ function KillHandler.AttemptKill(Attacker : SharedTypes.LivingEntity , Victim : 
 	local VictimHumanoid : Humanoid = Victim:FindFirstChildWhichIsA("Humanoid")   :: Humanoid
 	local AttackerHum	 : Humanoid = Attacker:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 	if not WouldKill(VictimHumanoid, Damage) then return end
-	
+	VictimHumanoid.BreakJointsOnDeath = false
 	if OnKillCallback then 
 		OnKillCallback()
 	end

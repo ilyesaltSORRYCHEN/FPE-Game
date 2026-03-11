@@ -481,7 +481,7 @@ KolossosMoveset["Grab Part 2"] = function(Actor : SharedTypes.Actor<string> , Vi
 			CameraFuncs.Zoom(Cam, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), 100)
 			ActionRemote:FireServer("Grab Punch")
 			
-			Punch:Play(nil, 9, 1)
+			Punch:Play(nil, 12, 1)
 			task.delay(0.1, function()
 				Punch:AdjustWeight(1, Punch.Length / 1.3)
 			end)
@@ -517,6 +517,7 @@ KolossosMoveset["Kolossos Charge"] = function(Actor : SharedTypes.Actor<string>,
 	local Character	  : any				= Actor.Rig
 	local Root		  :BasePart			= Character.PrimaryPart 				   :: BasePart
 	local Now		   				    = workspace:GetServerTimeNow()
+	local Hum		  : Humanoid		= Character.Humanoid
 	local Animator    : Animator		= Character:FindFirstChildWhichIsA("Animator", true)
 	local AnimationTracks				= Actor.AnimationTracks
 	local ArmBone						= Actor.Rig:FindFirstChild("Arm2.R", true) :: Bone
@@ -545,7 +546,8 @@ KolossosMoveset["Kolossos Charge"] = function(Actor : SharedTypes.Actor<string>,
 	Utilities:Flash(Character, SharedFlashObjects["Charge Flash"])
 	
 	task.wait(0.3)
-
+	
+	
 	--<ACTUAL CHARGE>
 	--Switch to the Using Ability state on the statemachine, and pass ability information
 	StateMachine:Switch("UsingAbility", {AbilityDuration = 8, AbilityName = "Charge", PreserveAnimations = SharedStates.UsingAbilityPreserveAnims})
@@ -569,7 +571,6 @@ KolossosMoveset["Kolossos Charge"] = function(Actor : SharedTypes.Actor<string>,
 	Params.FilterDescendantsInstances = {Character}
 
 	Root.CFrame = CFrame.new(Root.CFrame.Position, Root.CFrame.Position + (Cam.CFrame.LookVector * Vector3.new(1, 0, 1)))
-
 	--FOV effect
 	CameraFuncs.Zoom(Cam, TweenInfo.new(0.7, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), 100)
 
@@ -692,9 +693,10 @@ KolossosMoveset["Charge Phase 2"] = function(Actor : SharedTypes.Actor<string>, 
 	end)
 
 	local Connection : RBXScriptConnection 
+	local MouseHit = Plr:GetMouse().Hit
 	Connection = RunService.RenderStepped:Connect(function()
 		Root.CFrame = CFrame.lookAt(Root.Position, Root.Position + LastLookvector)
-		
+		--Root.CFrame = Root.CFrame:Lerp(CFrame.lookAt(Root.Position, Root.Position +  MouseHit.Position * Vector3.new(1, 0, 1)), 0.7)
 		local ray = workspace:Raycast(Root.Position - Vector3.new(0, 2, 0), Root.CFrame.LookVector * 9, ChargeRCParams)
 
 		if ray then 	

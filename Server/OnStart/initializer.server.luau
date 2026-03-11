@@ -11,7 +11,8 @@ local Shared	   = ReplicatedStorage.Shared
 
 local HitboxModule    = require(Shared.Services.HitboxService.HitboxService)
 local Ragdoll      	  = require(Shared.Services.Ragdoll.Ragdoll)
-
+local RoundCycle	  = require(ServerScriptService.Server.ServerSystems.RoundCycleService.Init)
+RoundCycle.Init(10)
 Ragdoll:Start()
 require(script.Parent.ServerAbilities.ServerAbilities)
 

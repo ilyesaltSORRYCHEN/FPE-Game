@@ -10,18 +10,30 @@ local RunService	    = game:GetService("RunService")
 
 local Shared		    = ReplicatedStorage.Shared
 
-local Libraries = Shared:WaitForChild("Libraries")
-local Remotes   = Shared:WaitForChild("Remotes")
-local Assets    = Shared:WaitForChild("Assets")
+---TODO: Used to yield on the server lmao.
+local Remotes   = Shared.Remotes
+local Assets    = Shared.Assets
 
-local ActorsFolder = Assets:WaitForChild("Actors")
-local Sounds = Assets:WaitForChild("Sounds")
-local Components = ActorsFolder:WaitForChild("Components")
+
+---Assets
+local ActorsFolder = Assets.Actors
+local Replicator   = Shared.Remotes.Replicator
+
 
 local SharedTypes = require(Shared.SharedTypes)
-local Util = require(Shared.Utilities.Utilities)
 
-local Replicator  = Shared.Remotes.Replicator
+
+
+---literally just returns a new string constant with s removed at the end.
+---used for uhh like removing the s at the end of the actor's folder name like Survivors -> Survivor
+--@return string
+local function _formatchartype(str	: CharacterTypeWithAnS) : SharedTypes.ChararacterType
+	if str == "Executioners" or str == "Survivors" then 
+		return str;
+	end;
+	return ("%*s"):format(str) :: SharedTypes.ChararacterType
+end;
+
 
 --[[
 	Returns the actor of the given Player.
@@ -32,7 +44,7 @@ function Actors.GetActorFromPlayer(Plr : Player) : ServerActor
 end;
 
 if RunService:IsServer() then 
-	Remotes.ActorHandler.OnServerEvent:Connect(function(_: Player, TargetPlayer : Player, Name: string, Type: string)
+	Remotes.ActorHandler.OnServerEvent:Connect(function(_: Player, TargetPlayer : Player, Name: string, Type: CharacterTypeWithAnS)
 		if Actors.CurrentActors[TargetPlayer] then 
 			Actors:Destroy(TargetPlayer)
 		end;
@@ -50,7 +62,7 @@ end;
 	@param characterType - The character type, defaults to survivor
 ]]
 function Actors.IsA(self : SharedTypes.ServerActor, characterType : "Executioner" | "Survivor") : (boolean)
-	return (self.Name == characterType) :: (boolean)
+	return (self.Type == characterType) :: (boolean)
 end;
 
 
@@ -62,15 +74,8 @@ function Actors.Destroy(self : any, Player: Player)
 	end;
 end;
 
----literally just returns a new string constant with s removed at the end.
----used for uhh like removing the s at the end of the actor's folder name like Survivors -> Survivor
---@return string
-local function _formatchartype(str	: "Executioners" | "Survivors") : SharedTypes.ChararacterType
-	return ("%*s"):format(str) :: SharedTypes.ChararacterType
-end;
 
-
-function Actors:Create(Player: Player, Name: string, Type: "Executioners" | "Survivors")
+function Actors:Create(Player: Player, Name: string, Type : CharacterTypeWithAnS)
 	---Safety checks
 	if not Player then
 		return;
@@ -81,6 +86,7 @@ function Actors:Create(Player: Player, Name: string, Type: "Executioners" | "Sur
 	
 
 	if OldHumanoid and OldHumanoid.Health > 0 and not Actors.CurrentActors[Player] then
+		---TODO : Metatable might be useless, gotta look this over later.
 		local NewActor : ServerActor = setmetatable({
 			["Cooldowns"]= {};
 			["Cache"]	 = {};
@@ -89,13 +95,13 @@ function Actors:Create(Player: Player, Name: string, Type: "Executioners" | "Sur
 			["Is"]		 = Actors.Is
 		}, Actors)
 		
+		Type = Type or ActorsFolder:FindFirstChild(Name, true).Parent.Name
 		NewActor.Player = Player
 		NewActor.Name = Name
-		NewActor.Type = Type
-		
-		local ActorTypeFolder = ActorsFolder:FindFirstChild(_formatchartype(Type :: "Executioners" | "Survivors"))
+		NewActor.Type = Type 
+		local ActorTypeFolder = ActorsFolder:FindFirstChild(_formatchartype(NewActor.Type :: "Executioners" | "Survivors"))
 		if not ActorTypeFolder then
-			print(debug.traceback(`Rare actor creation error, {Name} is not a member of an actor type folder (Survivors/Executioners)`, 2))
+			print(debug.traceback(`Actor creation error, {Name} is not a member of an actor type folder (Survivors/Executioners)`, 2))
 			return;
 		end;
 		
@@ -113,7 +119,7 @@ function Actors:Create(Player: Player, Name: string, Type: "Executioners" | "Sur
 		local CharacterDataModule = CharacterModules:FindFirstChild(`{NewActor.Name}Data`)
 
 		if CharacterDataModule then
-			---TODO : This used to copy the table, but why..? that just adds more load to the server.
+			---TODO : This used to copy the table, but why..? that just adds more load to the server. 
 			---we only use data module serversided to validate stuff.
 			NewActor.Data = require(CharacterDataModule) :: any
 		end;
@@ -135,26 +141,19 @@ function Actors:Create(Player: Player, Name: string, Type: "Executioners" | "Sur
 		NewRig.PrimaryPart.Position = OldCharacterPosition
 		NewRig.Parent = workspace.Players:FindFirstChild(_formatchartype(Type))
 		
-		--[[ TODO: Needs to be changed.
-		if NewActor.Type == "Executioner" then 
-			if RunService:IsServer() then 
-				local FireAll = require(game.ServerScriptService.Server.Modules.Utilities.FireAll)
-				local ChaseOst = NewActor.Folder.Sounds.ChaseOsts:FindFirstChildWhichIsA("Sound") :: Sound
-				FireAll.FireAllWithException(Replicator, Player, "Start Tracking Chase Ost", Player.Character, ChaseOst, ChaseOst:GetAttribute("StartTimePosition"))
-			end;
-		end;]]
-		
 		
 		---Setting humanoid properties
-		local CharacterStats = NewActor.Data.Stats
+		local CharacterStats = NewActor.Data and NewActor.Data.Stats
 		
-		
-		Humanoid.MaxHealth = CharacterStats.Health	    or Humanoid.MaxHealth
-		Humanoid.WalkSpeed = CharacterStats.Speed       or Humanoid.WalkSpeed
-		Humanoid.JumpPower = CharacterStats.JumpPower   or Humanoid.JumpPower
-		Humanoid.Health    = Humanoid.MaxHealth
-		Humanoid.UseJumpPower = true
-		
+		if CharacterStats then
+		---TODO : why is this so ugly.
+			Humanoid.MaxHealth = CharacterStats.Health	    or Humanoid.MaxHealth
+			Humanoid.WalkSpeed = CharacterStats.Speed       or Humanoid.WalkSpeed
+			Humanoid.JumpPower = CharacterStats.JumpPower   or Humanoid.JumpPower
+			Humanoid.Health    = Humanoid.MaxHealth
+			Humanoid.UseJumpPower = true
+		end
+		---
 		Remotes.ActorHandler:FireClient(Player, "ActorAdded", NewActor)
 		
 		Actors.CurrentActors[Player] = NewActor
@@ -175,5 +174,6 @@ export type  ServerActor<CharType = SharedTypes.ChararacterType> = {
 	Is     : IsMethod
 }
 
+type CharacterTypeWithAnS = "Survivors" | "Executioners"
 
 return Actors

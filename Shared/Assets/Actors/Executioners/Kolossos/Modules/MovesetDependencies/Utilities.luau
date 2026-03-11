@@ -8,6 +8,7 @@ local Services			  = require(Shared.Assets.Actors.CharacterUtils.CharacterKitSer
 local Utilities			  = Services.Utilities
 local SharedTypes		  = require(Shared.SharedTypes)
 local SoundUtilities	  = require(Shared.Utilities.SoundUtilities)
+local Flashes			  = require(Shared.SharedObjects.FlashInfoObjects)
 local CameraFuncs		  = Services.CameraFunctions
 local SharedStates		  = Services.StateObjectHelpers
 
@@ -120,6 +121,7 @@ function KolossosMovesetUtils.WallHitWithVictimsChargeEnd(Actor : SharedTypes.Ac
 	local WallSlam	   : AnimationTrack = Actor.AnimationTracks.Slam
 	local ChargeImpale : AnimationTrack = Actor.AnimationTracks.ImpaleRun
 	task.delay(0.35, function()
+		Utilities:Flash(Root.Parent, Flashes["Grab Flash"])
 		SoundUtilities.PlaySound(Root, Sounds.Charge["Charge End"], true)
 		ActionRemote:FireServer("Kolossos Charge End", Sounds.Charge["Charge End"])
 	end)

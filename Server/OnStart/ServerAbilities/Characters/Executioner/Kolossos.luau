@@ -77,6 +77,11 @@ KolossosServerAbilities["Kolossos Charge Hit"] = function(Plr : Player, Victim :
 		FireAll.FireAllWithException(Replicator, Plr, "Kolossos Charge End", Attacker, ChargeHits)
 		
 		VictimHumanoid.Health -= 15
+		Utilities.forEach(ChargeHits, function(Constraint : RigidConstraint, k : number)
+			task.delay(2, function()
+				Constraint:Destroy()
+			end)
+		end)
 		return;
 	end)
 

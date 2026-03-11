@@ -1,5 +1,0 @@
-local ActorRegistry = {}
-
-
-
-return ActorRegistry

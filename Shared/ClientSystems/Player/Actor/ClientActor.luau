@@ -100,8 +100,10 @@ function Actor.GetActorDataFromName(Name : SharedTypes.CharacterName, Data : "Ic
 	if ActorIconCache[Name] and Data == "Icon" then 
 		return ActorIconCache[Name] :: (string)
 	end;
-	
 	local ActorDataModule = require(ActorFolder:FindFirstChild("Modules")[`{Name}Data`])
+	if Data == "Type" then 
+		return ActorFolder.Parent.Name
+	end;
 	
 	if ActorDataModule then 
 		local ActorTypeFolder = Utilities.FindFirstAncestorWhoseNameIs(ActorFolder.Modules[`{Name}Data`], "Executioners") or Utilities.FindFirstAncestorWhoseNameIs(ActorFolder.Modules[`{Name}Data`], "Survivors")
@@ -178,7 +180,6 @@ function Actor.Init()
 					Actor.Rig		  = Character
 					Actor.AnimationTracks = AnimTracks :: any
 					Actor.Type		= NewActor.Type
-					
 					CurrentCamera.CameraSubject = Hum
 					
 					
@@ -254,7 +255,7 @@ function Actor.Init()
 					
 					
 					--If the actor is an executioner/EXE, lets add an OnStunned Signal, and lets make it so they can stun themselves by pressing T (TODO: self-stunning for debug only!)
-					if NewActor.Type == "Executioner" then 
+					if NewActor.Type == "Executioner" or NewActor.Type == "Executioners" then 
 						Actor.OnStunned = Signal.new()
 						
 						Actor.Connections[Player.UserId]["Self-Stun Testing Input"] = UserInputService.InputBegan:Connect(function(inp, gpe)

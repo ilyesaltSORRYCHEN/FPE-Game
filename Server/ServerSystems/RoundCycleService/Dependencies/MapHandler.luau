@@ -8,7 +8,7 @@ local Types				= require(ReplicatedStorage.Shared.SharedTypes)
 local Utilities			= require(ReplicatedStorage.Shared.Utilities.Utilities)
 
 
----No need to yield on the server, yes this is for you awsum.
+---No need to yield on the server.
 ---stop yielding for stuff in replicatedstorage thats guaranteed to exist, please.
 local MapData : any = ServerStorage:FindFirstChild("MapData") :: any
 

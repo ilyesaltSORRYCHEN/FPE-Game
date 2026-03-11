@@ -82,7 +82,9 @@ function RegisterHit.Register(Attacker : Model, Victim : Model, Damage : number 
 	local Actor : ServerActorService.ServerActor = ServerActorService.GetActorFromPlayer(VictimPlr)
 	
 	if Actor then 
+		print(Actor.Name)
 		if Actor:IsA("Executioner") then 
+			print('stunned')
 			State:FireClient(VictimPlr, "Stunned", {StunDuration = (Damage / 10), ForceStun = true})	
 		end;
 	end;

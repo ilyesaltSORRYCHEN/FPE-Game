@@ -121,7 +121,7 @@ function HitboxModule.Start(
 		
 		Connection = RunService.Heartbeat:Connect(function(dt : number)
 			
-			if  HIT_COUNT >= self.MaxHitCount or HIT_COUNT >= 1  then 
+			if  HIT_COUNT >= (self.MaxHitCount or (HIT_COUNT >= 1))  then 
 				HitboxUtils.Fire(self.OnHitboxEnded)
 				HitboxUtils.Disconnect(Connection)
 				return
@@ -157,7 +157,12 @@ function HitboxModule.Start(
 						local VictimChar = TaggedPart:FindFirstAncestorOfClass("Model")
 						if not VictimChar or VictimChar == workspace then return end
 						local Hum:Humanoid = VictimChar:FindFirstChildWhichIsA("Humanoid")
-						if Hum and not table.find(HITS, VictimChar) then 
+						if Hum and not table.find(HITS, VictimChar)  then 
+							if  HIT_COUNT >= (self.MaxHitCount or (HIT_COUNT >= 1))  then 
+								HitboxUtils.Fire(self.OnHitboxEnded)
+								HitboxUtils.Disconnect(Connection)
+								return;
+							end;
 							HIT_COUNT += 1;
 							table.insert(HITS,VictimChar)
 							self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)
