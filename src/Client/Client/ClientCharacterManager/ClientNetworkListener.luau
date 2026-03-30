@@ -1,0 +1,39 @@
+--!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players			= game:GetService('Players')
+
+
+local Shared 			= ReplicatedStorage.Shared
+local Packages			= Shared.Packages
+local Plr	: Player	= Players.LocalPlayer :: Player
+
+local SharedNetwork = require(Shared.BaseNetwork)
+local janitorModule = require(Packages.Janitor)
+local Bytenet		= require(Packages["ByteNet-Max"].Bytenet)
+
+local ClientCharacter = require(script.Parent.Main)
+
+SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo)
+	ClientCharacter.new(Plr, actorInfo)
+end)
+
+
+
+
+return {
+	--[[Movement = Bytenet.defineNamespace("Movement", function()
+		return {
+			packets = {
+			---Bytenet.definePacket()	
+			},
+			queries = {
+				PlayFootstep = Bytenet.defineQuery({
+					request = Bytenet.struct({
+						message = Bytenet.string
+					})
+				})
+			}
+		}
+	end)]]
+	
+}

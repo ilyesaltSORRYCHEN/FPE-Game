@@ -1,5 +1,0 @@
-
-return {
-	_VisualizeHitbox = false
-	
-}
