@@ -4,16 +4,16 @@ local Players			= game:GetService('Players')
 
 
 local Shared 			= ReplicatedStorage.Shared
-local Packages			= Shared.Packages
+---local Packages			= Shared.Packages
 local Plr	: Player	= Players.LocalPlayer :: Player
 
 local SharedNetwork = require(Shared.BaseNetwork)
-local janitorModule = require(Packages.Janitor)
-local Bytenet		= require(Packages["ByteNet-Max"].Bytenet)
+---local janitorModule = require(Packages.Janitor)
+---local Bytenet		= require(Packages["ByteNet-Max"].Bytenet)
 
 local ClientCharacter = require(script.Parent.Main)
 
-SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo)
+SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo : any)
 	ClientCharacter.new(Plr, actorInfo)
 end)
 

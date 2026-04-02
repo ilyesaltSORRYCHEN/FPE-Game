@@ -4,10 +4,10 @@
 	𝕒𝕝𝕒𝕟 𝕨𝕙𝕒𝕥 𝕥𝕙𝕖 𝕗𝕦𝕔𝕜 𝕒𝕣𝕖 𝕨𝕖 𝕘𝕠𝕚𝕟𝕘 𝕥𝕠 𝕕𝕠.
 	
 	The class for handling the client's character.
+	author: bread
 ]]
 
 
----types n shiet
 type CharacterClassObject = (setmetatable<{}, {
 		__index : MainCharacterClass
 }>)
@@ -21,7 +21,7 @@ type CharacterConnectionHolder = {
 
 ---Services
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Players			= game:GetService('Players')
+---local Players			= game:GetService('Players')
 
 
 local Shared 			= ReplicatedStorage.Shared
@@ -34,7 +34,7 @@ local Statemachine  = require(Packages.StateMachine.StateMachine)
 local SharedTypes	= require(Shared.Types)
 local SoundUtilities = require(Shared.Utilities.SoundUtilities)
 local BetterAnimate  = require(MotionHandlers.BetterAnimate.BetterAnimate)
-local MovementHandler= require(MotionHandlers.BaseMovement.BaseMovement)
+---local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
 
 local MainCharacterClass = {
 	Camera	  		 = (workspace.CurrentCamera) :: Camera,
@@ -81,14 +81,15 @@ end;
 function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : (CharacterClassObject)
 	local self : CharacterClassObject = setmetatable({}, {__index = MainCharacterClass, 
 		__call = function(_self : CharacterClassObject, ...)
-			local AbilityName = (...)
+			---local AbilityName = (...)
 			
 		end,
 		
 	});
-	local CharacterName : Types.CharacterName = NextActor.Name
-	local Janitor : janitorModule.Janitor = self._janitor
-	
+	local CharacterName : Types.CharacterName   = NextActor.Name
+	local Janitor 		: janitorModule.Janitor = self._janitor
+
+
 	---Referencing character instances
 	
 	local Char : Model		 	 = Player.Character :: Model
@@ -98,6 +99,7 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	local Animator : Animator	 = Humanoid:WaitForChild("Animator", 3) 	:: Animator
 	local Root	   : BasePart	 = Char:WaitForChild("HumanoidRootPart", 3) :: BasePart
 	
+
 	---Folders/instances
 	
 	local ActorTypeFolder : Folder = Shared.Characters:FindFirstChild(NextActor.Type) :: Folder
@@ -109,8 +111,7 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
 	local Statemachine = Statemachine.new()
 	---Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
-	
-	
+		
 	---Setting table references
 	MainCharacterClass.StateMachine = Statemachine :: SharedTypes.StateMachine<string>
 	MainCharacterClass.Humanoid 	= Humanoid
@@ -119,30 +120,33 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	MainCharacterClass.AnimationTracks	= Tracks :: BetterAnimate.AnimationTracks<>
 	Cam.CameraSubject = Humanoid
 	
+	if NextActor.OnSwitchSound then 
+		SoundUtilities.PlaySound(Root, NextActor.OnSwitchSound, true);
+	end;
+
 	---Now lets initialize the animations
 	BetterAnimate.new(Char, Tracks.Movement :: any)
 	
 	---TODO:KOLOSSOS_TESTING_ZONE_TO_BE_REMOVED.
-	Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
+	---TBR: Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
 	Tracks.Movement.Walk.Priority = Enum.AnimationPriority.Movement
 	Tracks.Movement.Idle.Priority = Enum.AnimationPriority.Idle
 
-	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<string>, Char, {Run = Tracks.Movement.Run}, Sounds.Movement.Step, {Stats = {Speed = Humanoid.WalkSpeed, SprintSpeed = 50}})
+	--[[TBR: MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<string>, Char, {Run = Tracks.Movement.Run}, Sounds.Movement.Step, {Stats = {Speed = Humanoid.WalkSpeed, SprintSpeed = 50}})
 	Tracks.Movement.Walk:GetMarkerReachedSignal("step"):Connect(function()
 		if not Tracks.Movement.Run.IsPlaying then
 			SoundUtilities.PlaySound(Root, Sounds.Movement.Step, true)
 		end;
-	end)
+	end)]]
 	
 	
 	--[[Tracks.Movement.Idle:GetMarkerReachedSignal("step"):Connect(function()
 		SoundUtilities.PlaySound(Root, Sounds.Movement.IdleTap, true)
-	end)]]
+	end)
 	
-		
 	Humanoid.Jumping:Connect(function()
 		SoundUtilities.PlaySound(Root, Sounds.Movement.Jump, true)
-	end)
+	end)]]
 	
 	BetterAnimate:SetSpeed(0.5)
 	BetterAnimate:SetScale(20)

@@ -7,8 +7,7 @@ local KolossosPackets =
 				Bytenet.definePacket();
 				
 			}
-		end;
-	)
+		end)
 	
 
 

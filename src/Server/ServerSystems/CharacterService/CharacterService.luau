@@ -86,7 +86,8 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		---i guess it can sort of be considered an abstraction over hum.HealthChanged 
 		Health		  = Data.MaxHealth;
 		---TODO: Add a janitor
-		_connections  = {} :: {RBXScriptConnection}
+		_connections  = {} :: {RBXScriptConnection};
+		_now 		  = workspace:GetServerTimeNow()
 	};
 	
 	local Connections : {RBXScriptConnection} = CharacterInstance._connections
@@ -145,12 +146,15 @@ end;
 
 
 type RuntimeCharacterObject = {
+	---PUBLIC: 
 	Player 	  : Player;
 	Character : Model;
 	CharacterName : Types.CharacterName;
 	Type 	 	  : Types.ChararacterType;
 	Health 		  : number;
-	_connections  : {RBXScriptConnection}
+	---PRIVATE: 
+	_connections  : {RBXScriptConnection};
+	_now 		  : number
 };
 
 type CharacterService = typeof(CharacterService)

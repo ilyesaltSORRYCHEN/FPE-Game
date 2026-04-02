@@ -7,7 +7,7 @@ return {
 
 		},
 		["Color"] = {
-			["Fill"] = Color3.new(1, 1, 1),
+			["Fill"]    = Color3.new(1, 1, 1),
 			["Outline"] = Color3.new(1, 1, 1)
 		},
 		["Transparency"] = {

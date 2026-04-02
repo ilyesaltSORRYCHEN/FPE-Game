@@ -46,7 +46,7 @@ function ObstacleService:Init(Hum : Humanoid)
 				
 				--Flash the spring and play the sound.
 				Utilities:Flash((spring :: any) 		:: Model, CONFIG.SPRING_FADE_OBJECT)
-				SoundUtils.PlaySound(spring :: BasePart, ReplicatedStorage.Shared.Assets.Sounds.SFX.Spring, true)
+				SoundUtils.PlaySound(spring :: BasePart, ReplicatedStorage.Shared.Sounds.SFX.Spring, true)
 
 				--Force the humanoid to jump
 				Hum.JumpPower = spring:GetAttribute("SpringStrength") or 140

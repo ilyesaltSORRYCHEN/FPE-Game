@@ -69,33 +69,6 @@ function queue.new()
 	return queueobject :: (queueobj);
 end;
 
---[[
-    Example usage:
-
-    type Skill = {
-        Keybind : Enum.Keycode,
-        Id      : string,
-        Name    : string,
-        Icon    : ImageLabel,
-        Cooldown: number
-    }
-
-    local Cooldowns = {}
-
-    for index, Skill  : Skill in CharacterData do
-        Cooldowns[Skill.Id] = CooldownService.Construct(Skill.Icon, Skill.Cooldown)
-    end
-
-
-    UserInputService.InputBegan:Connect(function(input)
-	    for Index, Skill : Skill in CharacterData do
-			if input.KeyCode == Skill.Keybind and Moveset[Skill.Id] and not Cooldown[Skill.Id]:IsActive() then 
-				Moveset[Skill.Id](Actor)
-                Cooldowns[Skill.Id]:SetTimer(Skill.Cooldown)
-			end
-		end    
-    end)
-]]
 
 local CooldownService = {
 	
@@ -139,7 +112,7 @@ function CooldownService.Destroy(self : CooldownObject) : ()
 	TimerConnection:Disconnect()
 
 	--Nuking the hash table!
-	for key : any in self do 
+	for key : any in (self :: any) :: {[any] : any} do 
 		self[key] = nil;
 	end;
 end
@@ -160,9 +133,7 @@ function CooldownService.IsActive(self : CooldownObject) : (boolean)
 end;
 
 --[[
-    @param CooldownIcon    - The icon for the cooldown. 
-    @param DefaultDuration - If there is no queued duration, this will be cooldown's duration.
-    @return CooldownObject - A cooldown object.
+    @param DefaultDuration - If there is no queued duration, this will be the cooldown's duration.
 ]]
 function CooldownService.Construct(CooldownIcon : CooldownUiObject , DefaultDuration : number, FreezeImmediately : boolean) : (CooldownObject?)
 	local self  : CooldownObject = {
@@ -186,24 +157,8 @@ function CooldownService.Construct(CooldownIcon : CooldownUiObject , DefaultDura
     ]]
 	local function _starttimer() : (RBXScriptConnection?)
 
-		self._timerthread = RunService.RenderStepped:Connect(function(dt : number) 
-			if self._isfrozen then 
-				return;           
-			end;
-			
-			if self.TimeRemaining <= 0 then
-				self.CooldownIcon.Time.Visible = false
-				return;
-			elseif self.CooldownIcon.Time.Visible == false and self.TimeRemaining > 0 then 
-				self.CooldownIcon.Time.Visible = true
-			end;
-			
-			self.CooldownIcon.Time.TextTransparency = 0
-
-			self.TimeRemaining -= dt
-			self.CooldownIcon.Time.Text =  tostring(math.round(self.TimeRemaining * 10) / 10)
-			
-		end)
+		---self._timerthread = FetchNewTimer()
+		self._timerthread = (3 :: any) :: RBXScriptConnection
 
 		return self._timerthread :: RBXScriptConnection?;
 	end;

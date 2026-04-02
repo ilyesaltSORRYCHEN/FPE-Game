@@ -1,15 +1,18 @@
 --!strict
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
-local CooldownService = require(ReplicatedStorage.Shared.Services.CooldownService)
+local CooldownService = require(ReplicatedStorage.Shared.Services.CooldownService.CooldownService)
 local Signal 		  = require(game.ReplicatedStorage.Shared.Packages.Signal)
 
-local TypeSignal = Signal.new()
 type DefaultAnims		   = "Walk" | "Run" | "Idle"
 
 type ConnectionDictionairy = {[string] : RBXScriptConnection}
 
 export type ChararacterType = "Executioner" | "Survivor"
+
 export type Signal = Signal.Signal<any>
+
+export type AbilityComponent = "Velocity"
+
 export type State = {
 	Name : string;
 	Duration  	  : number;
@@ -46,9 +49,9 @@ export type CooldownObject = CooldownService.CooldownObject
 
 
 export type ActorInfo = {
+	OnSwitchSound : Sound;
 	Name : CharacterName;
 	Type : ChararacterType;
-	Animations : Folder
 }
 
 export type Actor<T = string, StateNames = string> = {
@@ -87,8 +90,11 @@ export type StateMachine<StateNames, StateObject = any> = {_duration:number,
 	OnSwitched 		 : Signal.Signal<any>
 }
 
-local x : StateMachine<"UsingAbility", UsingAbilityState>
-
+--[[
+	@Info
+	local x : StateMachine<"UsingAbility", UsingAbilityState>
+	x:Switch("UsingAbility", {}) ---autofills!!
+]]
 type Animations<T> = {[T] : AnimationTrack | any}
 type Sounds	    = {[string] : Sound | any}
 type Emotes		= Folder
