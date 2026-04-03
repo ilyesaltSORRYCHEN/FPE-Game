@@ -106,7 +106,7 @@ end;
 --[[
     Destroys the object;
 ]]
-function CooldownService.Destroy(self : CooldownObject) : ()
+function CooldownService.Destroy(self : any) : ()
 	--Stopping the timer.
 	local TimerConnection : RBXScriptConnection = self._timerthread :: RBXScriptConnection
 	TimerConnection:Disconnect()

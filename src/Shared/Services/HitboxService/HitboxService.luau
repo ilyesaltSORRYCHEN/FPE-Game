@@ -14,8 +14,8 @@
 
 local Dependencies		  = script.Parent.HitboxDependencies
 local Signal			  = require(game.ReplicatedStorage.Shared.Packages.Signal)
-local HitboxUtils 		  = require(Dependencies["HitboxService.Utilities"])
 local Types			 	  = require(Dependencies.Types)
+local HitboxUtils 		  = require(Dependencies["HitboxService.Utilities"])
 const Config			  = require(Dependencies["HitboxService.Config"])
 
 
