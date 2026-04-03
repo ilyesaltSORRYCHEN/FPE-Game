@@ -28,13 +28,19 @@ local Shared 			= ReplicatedStorage.Shared
 local Packages			= Shared.Packages
 local MotionHandlers	= Shared.ClientSystems.Character.MotionHandlers
 
-local Types		    = require("../ClientCharacterManager/ClientCharacterTypes")			
-local janitorModule = require(Packages.Janitor) 
-local Statemachine  = require(Packages.StateMachine.StateMachine)
-local SharedTypes	= require(Shared.Types)
+local Types		     = require("../ClientCharacterManager/ClientCharacterTypes")
+local CharacterData  = require(script.Parent.Dependencies["ClientCharacter.CharacterData"]) :: {[Types.CharacterType] : {[Types.CharacterName] : any}}
+local JanitorModule  = require(Packages.Janitor) 
+local Statemachine   = require(Packages.StateMachine.StateMachine)
+local SharedTypes	 = require(Shared.Types)
 local SoundUtilities = require(Shared.Utilities.SoundUtilities)
 local BetterAnimate  = require(MotionHandlers.BetterAnimate.BetterAnimate)
 ---local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
+
+---Misc configurations
+const INITIAL_STATE = `Idle`
+
+
 
 local MainCharacterClass = {
 	Camera	  		 = (workspace.CurrentCamera) :: Camera,
@@ -43,7 +49,7 @@ local MainCharacterClass = {
 	HumanoidRootPart = (nil :: any) :: BasePart,
 	StateMachine     = (nil :: any) :: SharedTypes.StateMachine<string>,
 	AnimationTracks  = (nil :: any) :: BetterAnimate.AnimationTracks<>,
-	_janitor   = janitorModule.new()
+	_janitor   = JanitorModule.new()
 };
 
 
@@ -60,7 +66,7 @@ end;
 	@within MainCharacterClass
 	@param self MainCharacterClass
 ]]
-function MainCharacterClass.SetupCharConnections(self : MainCharacterClass, CharacterName : Types.CharacterName, CharacterType : Types.ChararacterType) : (CharacterConnectionHolder)
+function MainCharacterClass.SetupCharConnections(self : MainCharacterClass, CharacterName : Types.CharacterName, CharacterType : Types.CharacterType) : (CharacterConnectionHolder)
 	--- events n such	
 	local _connections : ConnectionDict<string> = {};
 	
@@ -87,12 +93,14 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 		
 	});
 	local CharacterName : Types.CharacterName   = NextActor.Name
-	local Janitor 		: janitorModule.Janitor = self._janitor
-
+	local Janitor 		: JanitorModule.Janitor = self._janitor
+	
 
 	---Referencing character instances
 	
 	local Char : Model		 	 = Player.Character :: Model
+	---lets set it before we yield the
+	---current thread, so it can still safely be accessed from anywhere.
 	MainCharacterClass.Character = Char :: Model
 	local Humanoid : Humanoid 	 = Char:WaitForChild("Humanoid", 3) 		:: Humanoid 
 	local Cam					 = workspace.CurrentCamera :: Camera
@@ -107,11 +115,18 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	local Animations  : Folder = ActorFolder:FindFirstChild("Animations") :: Folder
 	local Sounds	  : Folder = ActorFolder:FindFirstChild("Sounds") 	  :: Folder
 	
-	---Creating objects & loading animations
+	---Creating objects & loading animations/modules
+	local ActorData			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
 	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
+	local MovementTracks	   = Tracks.Movement
 	local Statemachine = Statemachine.new()
-	---Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
-		
+	
+	if ActorData.GetStates then 
+		Statemachine:CreateStates(ActorData.GetStates(), INITIAL_STATE)
+	else 
+		Statemachine:CreateStates(CharacterData.Executioner, INITIAL_STATE)
+	end;
+	
 	---Setting table references
 	MainCharacterClass.StateMachine = Statemachine :: SharedTypes.StateMachine<string>
 	MainCharacterClass.Humanoid 	= Humanoid
@@ -121,11 +136,12 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	Cam.CameraSubject = Humanoid
 	
 	if NextActor.OnSwitchSound then 
+		---TODO: iirc i only did this to silence the unused variable linter warning
 		SoundUtilities.PlaySound(Root, NextActor.OnSwitchSound, true);
 	end;
 
 	---Now lets initialize the animations
-	BetterAnimate.new(Char, Tracks.Movement :: any)
+	BetterAnimate.new(Char, MovementTracks :: any)
 	
 	---TODO:KOLOSSOS_TESTING_ZONE_TO_BE_REMOVED.
 	---TBR: Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
@@ -147,7 +163,8 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	Humanoid.Jumping:Connect(function()
 		SoundUtilities.PlaySound(Root, Sounds.Movement.Jump, true)
 	end)]]
-	
+
+	---TODO:TBR_THIS_IS_ONLY_FOR_KOLOSSOS
 	BetterAnimate:SetSpeed(0.5)
 	BetterAnimate:SetScale(20)
 	local _characterEvents = (Janitor:Add(MainCharacterClass:SetupCharConnections(CharacterName, NextActor.Type))) 

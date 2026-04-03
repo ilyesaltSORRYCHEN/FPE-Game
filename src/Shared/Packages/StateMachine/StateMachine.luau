@@ -86,7 +86,7 @@ function StateMachines.CreateStates(self : Types.StateMachine, States: {State}, 
 	self._starttime   = workspace:GetServerTimeNow()
 	
 	
-	self.CurrentState = if InitialStateName then self.States[InitialStateName].Name else self.States["Idle"]
+	self.CurrentState = if InitialStateName then self.States[InitialStateName].Name else nil
 end;
 
 

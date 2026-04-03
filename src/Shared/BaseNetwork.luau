@@ -20,7 +20,8 @@ local Network = {
 					---packet.
 					value = Bytenet.struct({
 						Name = Bytenet.string :: Types.CharacterName;
-						Type = Bytenet.string :: Types.ChararacterType
+						Type = Bytenet.string :: Types.ChararacterType;
+						
 					})
 				});
 				---Packet for when a client requests

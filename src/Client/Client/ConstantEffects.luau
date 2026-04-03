@@ -46,10 +46,6 @@ function ClientInit.Init()
 	--Offset and zoom limits.
 	Player.CameraMinZoomDistance = 8
 	Player.CameraMaxZoomDistance = 30
-
-	local Char   = Player.Character or Player.CharacterAdded:Wait()
-
-	
 	
 	--Fix the camera freaking out bug when tabbing out.
 	UserInputServ.WindowFocusReleased:Connect(function()

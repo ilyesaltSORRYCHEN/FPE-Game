@@ -1,12 +1,8 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Types				= require(ReplicatedStorage.Shared.Types)
 
-export type ActorInfo = {
-	OnSwitchSound : Sound;
-	Name : CharacterName;
-	Type : ChararacterType;
-}
-
-export type CharacterName  = "2011x" | "Kolossos" | "Sonic" | "MetalSonic" | "Eggman" | "Amy" | "Tails" | "Knuckles" | "Blaze" | "Silver" 
-export type ChararacterType = "Executioner" | "Survivor"
-
+export type ActorInfo	  = Types.ActorInfo
+export type CharacterType = Types.ChararacterType
+export type CharacterName = Types.CharacterName
 
 return 0
