@@ -7,8 +7,8 @@ local AStar = {}
 local HasInitialized = false
 
 ---CONSTANTS
-local SIZE 		 = 5
-local DIRECTIONS = {
+const SIZE 		 = 5
+const DIRECTIONS = {
 	Vector3.xAxis;
 	Vector3.zAxis;
 
@@ -32,7 +32,7 @@ end;
 
 
 ---Returns heuristic value of two vectors.
-local function HeuristicFunction(a : Vector3, b : Vector3) : (number)
+@native local function HeuristicFunction(a : Vector3, b : Vector3) : (number)
 	return (math.abs(a.X - b.X) + math.abs(a.Y - b.Y) + math.abs(a.Z - b.Z)) :: (number);
 end;
 
