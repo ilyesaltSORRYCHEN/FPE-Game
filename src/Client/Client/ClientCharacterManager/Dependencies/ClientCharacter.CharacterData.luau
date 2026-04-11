@@ -27,6 +27,6 @@ return {
 		
 	]]
 	["Executioner"] = {
-		["Kolossos"] = require(Exes.Kolossos["Kolossos.Data"])
+		["Kolossos"] = require(Exes.Kolossos["Kolossos.Init"])
 	};
 }

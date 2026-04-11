@@ -6,30 +6,30 @@ local TableUtils = {}
     Returns a deep copy of the given table.
 ]]
 local function DeepCloneTable<T>(t : {T}) : ({T})
-    local clone = {}
+	local clone = {}
 
-    for key, data in t  do 
-        if type(data) == "table" then 
-            clone[key] = DeepCloneTable(data)
-        else
-            ---pretty much every other primitive that matters in this case is immutable 
-            clone[key] = data
-        end;
-    end;
+	for key, data in t  do 
+		if type(data) == "table" then 
+			clone[key] = DeepCloneTable(data)
+		else
+			---pretty much every other primitive that matters in this case is immutable 
+			clone[key] = data
+		end;
+	end;
 
-    return clone :: (T);
+	return clone :: (T);
 end;
 
 
 ---Helper function used by the sanitizetable util functions.
 local function SanitizeTableSrc(t : {[any] : any}, types : {LUAU_PRIMITIVE}) : ({[any] : any})
 
-    for key, data in t do 
-        if table.find(types, type(data) :: LUAU_PRIMITIVE) then 
-            t[key] = nil;
-        end;
-    end;
-    return t :: ({[any] : any})
+	for key, data in t do 
+		if table.find(types, type(data) :: LUAU_PRIMITIVE) then 
+			t[key] = nil;
+		end;
+	end;
+	return t :: ({[any] : any})
 end;
 
 
@@ -38,10 +38,10 @@ end;
     table. (as if the table were immutable)
 ]]
 function TableUtils.SanitizeTableImmut<T>(t : T, dataType1 : LP, dataType2 : LP, dataType3 : LP) : (T)
-    t = DeepCloneTable(t)
-    const types = {dataType1, dataType2, dataType3}
+	t = DeepCloneTable(t)
+	const types = {dataType1, dataType2, dataType3}
 
-    return SanitizeTableSrc(t, types);
+	return SanitizeTableSrc(t, types);
 end;
 
 
@@ -50,9 +50,9 @@ end;
     table.
 ]]
 function TableUtils.SanitizeTable<T>(t : T, dataType1 : LP, dataType2 : LP, dataType3 : LP) : (T)
-    const types = {dataType1, dataType2, dataType3}
+	const types = {dataType1, dataType2, dataType3}
 
-    return SanitizeTableSrc(t, types);
+	return SanitizeTableSrc(t, types);
 end;
 
 

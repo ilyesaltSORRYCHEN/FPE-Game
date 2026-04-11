@@ -1,6 +1,13 @@
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Ecs				= require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
 
+--[[
+	Library of ECS-related utilities.
+	
+	author: @cpuregister (@chenerations on cord)
+
+]]
+
 local EcsUtils = {}
 
 --[[
@@ -11,7 +18,7 @@ function EcsUtils.construct(world : Ecs.World, ... : ComponentPack) : (Entity)
 	for _, componentPack : ComponentPack in {...} do 
 		world:set(entity, componentPack.Component, componentPack.Value)
 	end;
-	
+
 	return entity :: (Entity);
 end;
 
@@ -42,7 +49,7 @@ type defaultConstruct<T = ComponentPack> = (world : Ecs.World, T) -> (Entity)
 
 type EcsUtils 			  = {
 	construct : defaultConstruct
-	
+
 };
 
 return EcsUtils  :: (EcsUtils)

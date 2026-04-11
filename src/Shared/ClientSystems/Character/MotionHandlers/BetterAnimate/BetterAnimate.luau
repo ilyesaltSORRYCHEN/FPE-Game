@@ -15,7 +15,6 @@
 	Also handles disconnecting the humanoid connections.	
 ]]
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DEFAULT_CONFIG	= require(script.Parent.Config)
 local JanitorLite		= require(script.Parent.litejanitor)
 
@@ -92,7 +91,6 @@ function BetterAnimateClass.new(character : Model, animationData : {[DefaultAnim
 	self.Character = character
 	self.Humanoid  = (self.Character:WaitForChild("Humanoid") :: Humanoid)
 	local Humanoid = self.Humanoid
-	local Animator = (Humanoid:WaitForChild("Animator")  :: Animator)
 	
 	---needed variables
 	local Janitor 	  	  = self.MAIN_JANITOR
@@ -294,7 +292,7 @@ end;
 
 
 
-export type DefaultAnims = "Idle" | "Fall" | "Jump" | "Walk"
+export type DefaultAnims = "Idle" | "Fall" | "Jump" | "Walk" | "Run"
 
 export type AnimationTracks<T = string, Movement = DefaultAnims> = {
 	[T] : AnimationTrack;

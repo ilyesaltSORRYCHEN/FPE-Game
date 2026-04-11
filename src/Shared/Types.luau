@@ -1,7 +1,8 @@
 --!strict
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local CooldownService = require(ReplicatedStorage.Shared.Services.CooldownService.CooldownService)
-local Signal 		  = require(game.ReplicatedStorage.Shared.Packages.Signal)
+
+local Signal 		  = require(ReplicatedStorage.Shared.Packages.Signal)
 
 type DefaultAnims		   = "Walk" | "Run" | "Idle"
 
@@ -12,6 +13,16 @@ export type ChararacterType = "Executioner" | "Survivor"
 export type Signal = Signal.Signal<any>
 
 export type AbilityComponent = "Velocity"
+
+export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
+	Camera	  		 : Camera,
+	Character 		 : Model,
+	Humanoid		 : Humanoid,
+	HumanoidRootPart : BasePart,
+	StateMachine     : StateMachine<Statenames, Stateobjects>,
+	AnimationTracks  : AnimationTracks,
+};
+
 
 export type State = {
 	Name : string;
@@ -80,7 +91,7 @@ export type UsingAbilityState = {
 export type StateMachine<StateNames, StateObject = any> = {_duration:number,
 	_starttime		 : number,
 	CurrentState	 : string,
-	States			 : {State}, 
+	States			 : {[StateNames] : State}, 
 	Paused			 : boolean,
 	GuardClauseSwitch: (self:StateMachine<StateNames>, Next_State:StateNames) -> (),
 	Switch			 : <T...>(self:StateMachine<StateNames>, Next_state: StateNames, StateObject) -> (boolean), 
@@ -99,8 +110,8 @@ type Animations<T> = {[T] : AnimationTrack | any}
 type Sounds	    = {[string] : Sound | any}
 type Emotes		= Folder
 
-type DefaultExeStates = "Idle" | "Stunned" | "UsingAbility"
-type DefaultSurvivorStates = "Idle" | "UsingAbility"
+export type DefaultExeStates = "Idle" | "Stunned" | "Ability"
+export type DefaultSurvivorStates = "Idle" | "Ability"
 
 export type DefaultExeStateMachine 		= StateMachine<DefaultExeStates>
 export type DefaultSurvivorStateMachine = StateMachine<DefaultSurvivorStates>

@@ -1,11 +1,18 @@
 --!strict
 
+--[[
+	Library of some sound utilties.
+	
+	author: @cpuregister (@chenerations on cord)
+]]
+
+
 local SoundServices = {}
 
 
 
 
---	Fetch a random sound from a folder of sounds.
+--Fetch a random sound from a folder of sounds.
 local function FolderSoundHandler(Folder: Folder): (Sound)
 	local Children: {Sound} = Folder:GetChildren() :: {Sound}
 
@@ -14,7 +21,7 @@ local function FolderSoundHandler(Folder: Folder): (Sound)
 end;
 
 
---	Check if a sound already exists in an origin, if it already does we wont clone it.
+---Check if a sound already exists in an origin, if it already does we wont clone it.
 local function ReturnIsCached(Origin : Instance, Sound : Sound): (Sound)
 	local SoundToPlay:Sound
 	local CachedSound:Sound = Origin:FindFirstChild(Sound.Name)  :: Sound
@@ -35,8 +42,8 @@ end
     If a folder with sounds is provided instead of a sound, a random sound from that folder will be played.
     @param Origin BasePart The origin to play the sound from.
 ]]
-function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play : boolean?): (Sound?)
-	
+function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play : boolean?, DoNotCache : boolean?): (Sound?)
+
 	local SoundToPlay	:	Sound
 
 	if (not Sound)  then
@@ -46,28 +53,35 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 
 	--If the origin isn't nil, that means we're trying to play it from a part.
 	if (typeof(Origin) ~= "nil") :: boolean then
-		
+
 		if (Sound:IsA("Sound")) then 
-			
-			SoundToPlay = ReturnIsCached(Origin :: BasePart, Sound :: Sound)
+
+			if not DoNotCache then 
+				SoundToPlay = ReturnIsCached(Origin :: BasePart, Sound :: Sound)
+			else 
+				SoundToPlay = Sound:Clone()
+			end;
 			SoundToPlay.Parent = Origin
 		elseif (Sound:IsA("Folder")) then
 			local RandomSound:Sound = FolderSoundHandler(Sound :: Folder)
 			
-			SoundToPlay = ReturnIsCached(Origin :: BasePart, RandomSound)
+			if not DoNotCache then
+				SoundToPlay = ReturnIsCached(Origin :: BasePart, RandomSound)
+			else 
+				SoundToPlay = RandomSound:Clone()
+			end;
 			SoundToPlay.Parent = Origin
 		end;
 
 	elseif Sound:IsA("Sound") then  
-		
+
 		print(debug.traceback(`No origin provided.`))
 		SoundToPlay = Sound
 	elseif Sound:IsA("Folder") then 
-		
+
 		SoundToPlay = FolderSoundHandler(Sound);
 	end;
 
-	
 	if Play then 
 		SoundToPlay:Play() 
 	end;

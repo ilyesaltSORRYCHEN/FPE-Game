@@ -1,5 +1,25 @@
 --!strict
-local Players = game:GetService('Players')
+
+local Players    = game:GetService('Players')
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService('ReplicatedStorage')
+local UserInputService  = game:GetService('UserInputService')
+
+---Dependencies
+local Utilities = require(script.Parent.Utilities)
+const CONSTANTS = require(ReplicatedStorage.Shared.Constants)
+
+
+---Cached functions
+---local cframeNew = CFrame.new
+
+--[[
+	Library of some ability utilties.
+	
+	author: @cpuregister (@chenerations on cord)
+]]
+
+
 local AbilityUtilities = {}
 
 --[[
@@ -9,7 +29,7 @@ function AbilityUtilities.KeepCharacterConstrained(AttackerBone : Bone,
 	Victim : Model,
 	Offset : CFrame
 ) : (RigidConstraint?)
-	
+
 	local AttackerChar : Model = AttackerBone:FindFirstAncestorOfClass("Model")   :: Model
 	local VictimRoot : BasePart = Victim:FindFirstChild("HumanoidRootPart", true) :: BasePart
 	local VictimHum  : Humanoid = Victim:FindFirstChildWhichIsA("Humanoid", true) :: Humanoid
@@ -17,14 +37,14 @@ function AbilityUtilities.KeepCharacterConstrained(AttackerBone : Bone,
 	if not VictimRoot then
 		return nil;
 	end; 
-	
+
 	local AttackerPlayer : Player = Players:GetPlayerFromCharacter(AttackerChar) :: Player
 
 	--Creating instances.
 	local AttackerRoot: BasePart = AttackerChar:FindFirstChild("HumanoidRootPart") :: BasePart
 	local AttackerHum : Humanoid = AttackerChar:FindFirstChild("Humanoid") 		   :: Humanoid
 
-	
+
 	AttackerRoot:SetNetworkOwner(nil)
 	VictimRoot:SetNetworkOwner(nil)
 	VictimHum.PlatformStand = true
@@ -61,14 +81,60 @@ function AbilityUtilities.KeepCharacterConstrained(AttackerBone : Bone,
 end;
 
 
---TODO : Finish
-function AbilityUtilities.SetVelocity(Character : Model, VelocityType : VelocityType, VelocityForce : number)
 
 
+---Destroy function for velocityconnections
+local function VelocityConnectionDestroy(self : VelocityConnection)
+	self._vectorforce:Destroy()
+	self._attachment:Destroy()
+	self._conn:Disconnect()
+end;
+
+--[[
+
+]]
+function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityType, VelocityForce : number, duration : number?) : (VelocityConnection)
+	duration = duration or 9999
+	local _velocityconn : RBXScriptConnection?
+	local camera		= workspace.CurrentCamera :: Camera
+	local attachment	= Utilities.Make("Attachment", {Parent = root}) :: Attachment
+	local linearVelocity 	= Utilities.Make("LinearVelocity", {Parent = root, Attachment0 = attachment, Enabled = true}) 	:: LinearVelocity
+	linearVelocity.MaxForce = math.huge
+	linearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+	
+	local self : VelocityConnection = {
+		Destroy 	 = VelocityConnectionDestroy;
+		_vectorforce = linearVelocity;
+		_attachment  = attachment;
+		_conn		 = _velocityconn :: RBXScriptConnection
+	}
+
+	local now = workspace:GetServerTimeNow()
+	_velocityconn = RunService.Heartbeat:Connect(function(a0: number) 
+		if ((workspace:GetServerTimeNow() - now) > duration :: number) then 
+			self:Destroy()
+			return;
+		end;
+		if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+			root.CFrame =	CFrame.lookAt(root.Position, root.Position + camera.CFrame.LookVector * Vector3.new(1, 0, 1))
+		end;
+		
+		linearVelocity.LineDirection = root.CFrame.LookVector
+		linearVelocity.LineVelocity  = VelocityForce * CONSTANTS["Server Settings"].VELOCITY_SCALING
+	end)
+	
+	self._conn = _velocityconn
+
+	return self 
 end;
 
 
-
-type VelocityType = "Follow Camera" | "Follow Mouse";
+type VelocityConnection = {
+	Destroy 	 : (self : VelocityConnection) -> ();
+	_vectorforce : LinearVelocity;
+	_attachment  : Attachment;
+	_conn 		 : RBXScriptConnection
+} 
+type VelocityType = "Follow Camera" | "Follow Mouse" | "Omnidirectional Follow Mouse" | "Omnidirectional Follow Camera";
 
 return AbilityUtilities

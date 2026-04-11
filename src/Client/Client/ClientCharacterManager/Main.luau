@@ -9,7 +9,7 @@
 
 
 type CharacterClassObject = (setmetatable<{}, {
-		__index : MainCharacterClass
+	__index : MainCharacterClass
 }>)
 
 type ConnectionDict<T = number> = {[T] : RBXScriptConnection}
@@ -20,6 +20,7 @@ type CharacterConnectionHolder = {
 };
 
 ---Services
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 ---local Players			= game:GetService('Players')
 
@@ -35,10 +36,12 @@ local Statemachine   = require(Packages.StateMachine.StateMachine)
 local SharedTypes	 = require(Shared.Types)
 local SoundUtilities = require(Shared.Utilities.SoundUtilities)
 local BetterAnimate  = require(MotionHandlers.BetterAnimate.BetterAnimate)
----local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
+local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
+local KeybindHandler  = require(script.Parent.Parent.KeybindHandler.KeybindHandler)
 
 ---Misc configurations
-const INITIAL_STATE = `Idle`
+const INITIAL_STATE  = `Idle`
+const DEFAULT_STATES = require("./Dependencies/ClientCharacter.DefaultStates")
 
 
 
@@ -69,7 +72,7 @@ end;
 function MainCharacterClass.SetupCharConnections(self : MainCharacterClass, CharacterName : Types.CharacterName, CharacterType : Types.CharacterType) : (CharacterConnectionHolder)
 	--- events n such	
 	local _connections : ConnectionDict<string> = {};
-	
+
 	return {
 		_connections = _connections;
 		Destroy 	 = _disconnectConnections;
@@ -86,47 +89,67 @@ end;
 ]]
 function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : (CharacterClassObject)
 	local self : CharacterClassObject = setmetatable({}, {__index = MainCharacterClass, 
-		__call = function(_self : CharacterClassObject, ...)
-			---local AbilityName = (...)
-			
+		__call = function(_self : CharacterClassObject, abilityName : string)
+			---technically using the varargs here performs worse 
+			---since the compiler uses more instructions to prepare them, and we're only gonna use 
+			---the first argument anyways 
+			CharacterData[NextActor.Type][NextActor.Name]:UseAbility(MainCharacterClass, abilityName);
 		end,
-		
+
 	});
 	local CharacterName : Types.CharacterName   = NextActor.Name
 	local Janitor 		: JanitorModule.Janitor = self._janitor
-	
+
 
 	---Referencing character instances
-	
+
 	local Char : Model		 	 = Player.Character :: Model
 	---lets set it before we yield the
 	---current thread, so it can still safely be accessed from anywhere.
 	MainCharacterClass.Character = Char :: Model
 	local Humanoid : Humanoid 	 = Char:WaitForChild("Humanoid", 3) 		:: Humanoid 
-	local Cam					 = workspace.CurrentCamera :: Camera
 	local Animator : Animator	 = Humanoid:WaitForChild("Animator", 3) 	:: Animator
 	local Root	   : BasePart	 = Char:WaitForChild("HumanoidRootPart", 3) :: BasePart
-	
+	local Cam					 = workspace.CurrentCamera :: Camera
+
 
 	---Folders/instances
-	
 	local ActorTypeFolder : Folder = Shared.Characters:FindFirstChild(NextActor.Type) :: Folder
 	local ActorFolder : Folder = ActorTypeFolder:FindFirstChild(NextActor.Name) :: Folder
 	local Animations  : Folder = ActorFolder:FindFirstChild("Animations") :: Folder
 	local Sounds	  : Folder = ActorFolder:FindFirstChild("Sounds") 	  :: Folder
-	
+
 	---Creating objects & loading animations/modules
-	local ActorData			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
+	local ActorInit			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
 	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
-	local MovementTracks	   = Tracks.Movement
+	local MovementTracks	   = Tracks.Movement 
 	local Statemachine = Statemachine.new()
 	
-	if ActorData.GetStates then 
-		Statemachine:CreateStates(ActorData.GetStates(), INITIAL_STATE)
+	---Passing states to the machine
+	if ActorInit.GetStates then 
+		Statemachine:CreateStates(ActorInit.GetStates(), INITIAL_STATE)
 	else 
-		Statemachine:CreateStates(CharacterData.Executioner, INITIAL_STATE)
+		Statemachine:CreateStates(DEFAULT_STATES.RefreshStates(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Char :: Model, MovementTracks :: {[any] : any}) :: any, INITIAL_STATE)
 	end;
-	
+	Janitor:Add(RunService.RenderStepped:Connect(function()
+		Statemachine:Update() 
+	end))
+
+	--[[
+		Calls the UseAbility method 
+	]]
+	local function OnKeybindPressed(abilityName : string)
+		ActorInit:UseAbility(MainCharacterClass, abilityName);
+	end;
+
+	---inputs for abilities.
+	local InputTrackObjects : {KeybindHandler.InputHandlerObject<>} = {}
+	for _, AbilityName : string in ActorInit:GetAbilities() do 
+		table.insert(InputTrackObjects, {Value = AbilityName, OnTriggered = OnKeybindPressed} :: KeybindHandler.InputHandlerObject<>)
+	end;
+
+	KeybindHandler.TrackInputs(InputTrackObjects)
+
 	---Setting table references
 	MainCharacterClass.StateMachine = Statemachine :: SharedTypes.StateMachine<string>
 	MainCharacterClass.Humanoid 	= Humanoid
@@ -134,7 +157,7 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	MainCharacterClass.Camera			= Cam 
 	MainCharacterClass.AnimationTracks	= Tracks :: BetterAnimate.AnimationTracks<>
 	Cam.CameraSubject = Humanoid
-	
+
 	if NextActor.OnSwitchSound then 
 		---TODO: iirc i only did this to silence the unused variable linter warning
 		SoundUtilities.PlaySound(Root, NextActor.OnSwitchSound, true);
@@ -142,20 +165,22 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 
 	---Now lets initialize the animations
 	BetterAnimate.new(Char, MovementTracks :: any)
-	
-	---TODO:KOLOSSOS_TESTING_ZONE_TO_BE_REMOVED.
-	---TBR: Statemachine:CreateStates({{Name = "Idle", Enter = function() return true end}}, "Idle")
+
+	ActorInit:Init(Root, Tracks)
 	Tracks.Movement.Walk.Priority = Enum.AnimationPriority.Movement
 	Tracks.Movement.Idle.Priority = Enum.AnimationPriority.Idle
 
-	--[[TBR: MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<string>, Char, {Run = Tracks.Movement.Run}, Sounds.Movement.Step, {Stats = {Speed = Humanoid.WalkSpeed, SprintSpeed = 50}})
+	
+	
+	local MovementSounds = Sounds:FindFirstChild("Movement") :: any
+	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Char, {Run = MovementTracks.Run :: AnimationTrack}, MovementSounds.Step, {Stats = {Speed = Humanoid.WalkSpeed, SprintSpeed = 50}})
 	Tracks.Movement.Walk:GetMarkerReachedSignal("step"):Connect(function()
-		if not Tracks.Movement.Run.IsPlaying then
-			SoundUtilities.PlaySound(Root, Sounds.Movement.Step, true)
+		if not MovementTracks.Run.IsPlaying and not Statemachine:IsState("Ability") then
+			SoundUtilities.PlaySound(Root, MovementSounds.Step, true)
 		end;
-	end)]]
-	
-	
+	end)
+
+
 	--[[Tracks.Movement.Idle:GetMarkerReachedSignal("step"):Connect(function()
 		SoundUtilities.PlaySound(Root, Sounds.Movement.IdleTap, true)
 	end)
@@ -168,7 +193,7 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	BetterAnimate:SetSpeed(0.5)
 	BetterAnimate:SetScale(20)
 	local _characterEvents = (Janitor:Add(MainCharacterClass:SetupCharConnections(CharacterName, NextActor.Type))) 
-	
+
 	return (self) :: (CharacterClassObject);
 end;
 

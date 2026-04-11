@@ -3,14 +3,10 @@ local Utilities = {}
 
 local Debris			= game:GetService("Debris")
 local Players 		 	= game:GetService("Players")
-local RunService 	 	= game:GetService("RunService")
 local TweenService		= game:GetService("TweenService")
 local SoundService 		= game:GetService("SoundService")
-local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local MarketplaceService= game:GetService("MarketplaceService")
 
-local Shared			= ReplicatedStorage.Shared
 
 ---local Assets 		= Shared:WaitForChild("Assets")
 ---local Libraries 	= Shared:WaitForChild("Libraries")
@@ -75,7 +71,6 @@ end;
 
 
 
-local ParamCache = {};
 
 function Utilities.GetOverlapParams(Char : Model) : (OverlapParams)
 	local Params = OverlapParams.new()
@@ -202,7 +197,6 @@ end;
 
 
 function Utilities:Unindicate(Type)
-	local Player = Players.LocalPlayer
 	local IndicatedType = Type or workspace.Players.Survivors:GetChildren()
 
 	if Utilities:Typeof(IndicatedType, "table") then
@@ -429,7 +423,6 @@ end]]
 
 function Utilities:Weld(SelectedCharacter: Player, CarriedCharacter, Weld, Data)
 	local Character = SelectedCharacter:IsA("Model") and SelectedCharacter or SelectedCharacter.Character
-	local Humanoid  = Character:WaitForChild("Humanoid")
 
 	local CarriedPlayer = Players:GetPlayerFromCharacter(CarriedCharacter)
 

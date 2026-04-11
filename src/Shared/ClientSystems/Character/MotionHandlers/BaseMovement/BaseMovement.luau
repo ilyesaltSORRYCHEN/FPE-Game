@@ -80,7 +80,7 @@ end;]]
 
 --Deal with character movement animations
 function MovementHandler.SprintHandler(
-	StateMachine			: SharedTypes.StateMachine<string>, 
+	StateMachine			: SharedTypes.StateMachine<"Idle" | "Ability">, 
 	Character				: Model, 
 	Animations : {
 		Run : AnimationTrack
@@ -117,7 +117,7 @@ function MovementHandler.SprintHandler(
 		local Run = Animations.Run
 		
 		if Speed > 0.5  and not Run.IsPlaying and StateMachine:IsState("Idle") and IsHoldingShift and Hum.FloorMaterial ~= Enum.Material.Air  then 
-			Run:Play(nil, nil, 0.4)
+			Run:Play(nil, nil, 0.45)
 			Hum.WalkSpeed = MovementStats.SprintSpeed			
 		elseif StopSprintConditions  and Hum.FloorMaterial ~= Enum.Material.Air then
 			Hum.WalkSpeed = MovementStats.Speed :: number
