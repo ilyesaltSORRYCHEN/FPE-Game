@@ -35,6 +35,15 @@ local CharacterService = {
 
 
 --[[
+	Function used to pull a character data object,
+	The solver thinks the Characters table doesn't support dynamic indexing, so we have to
+	do this.
+]]
+local function getCharacter(characters: any, name: keyof<typeof(Characters)>) : (ServerTypes.DefaultCharacterData)
+    return characters[name]
+end
+
+--[[
 	Switches to a different character.
 	@within CharacterService
 	@param Player Player The player whose character you want to change.
@@ -48,7 +57,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		return nil;
 	end;
 	
-	local Data : ServerTypes.DefaultCharacterData = Characters[CharacterName]
+	local Data : ServerTypes.DefaultCharacterData = getCharacter(Characters, CharacterName :: keyof<typeof(Characters)>)
 	if not Data then
 		return nil;
 	end;
@@ -69,7 +78,6 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		end;
 		end;
 	]]
-	
 	
 	
 	local Hum : Humanoid = NewCharacter:FindFirstChildWhichIsA("Humanoid") :: Humanoid

@@ -3,19 +3,15 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared            = ReplicatedStorage.Shared
 
-local jecs = require(Shared.Packages.Jecs.jecs)
 
 
 --[[
-    Module for storing all ability-related components
+    Module for storing all ability-related component types
     author: @chenerations
 ]]
 
 
-local Components = {
-		["Velocity"] = jecs.component() :: jecs.Component<VelocityComponent>;
-		["Flash"]	 = jecs.component() :: jecs.Component<FlashComponent>
-	}
+local Components = {}
 
 const COMPONENTS = Components
 

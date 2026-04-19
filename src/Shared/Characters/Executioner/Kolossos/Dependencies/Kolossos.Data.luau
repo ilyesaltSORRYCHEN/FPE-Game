@@ -16,6 +16,7 @@ local Types		   = require(Shared.Types)
 local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["Kolossos.Config"])
 
+---Assets
 local Sounds			= script.Parent.Parent.Sounds
 
 
@@ -26,29 +27,40 @@ const ABILITIES 		= {"Charge", "Grab"} ---sort-of counts as configuration, since
 
 local KolossosData = {
 	["Charge"] = {
-		---TODO: So, components should actually be inside their own module too because
 		---a copy is made when calling the world:set() method 
-		["Flash"]    = Components.Flash    :: jecs.Component<Components.FlashComponent>;
-		["Velocity"] = Components.Velocity :: jecs.Component<Components.VelocityComponent>;
+		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
+		["Velocity"] = WORLD:component()    :: jecs.Component<Components.VelocityComponent>;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.CHARGE_PHASE1_DURATION;
 			PreserveAnimations = true
 		} :: Types.UsingAbilityState;
+	};
+	["Grab"] = {
+		["Flash"]  = WORLD:component() :: jecs.Component<Components.FlashComponent>;
+		["State"]  = {
+			AbilityDuration = CONFIG.GRAB_DURATION
+		} :: Types.UsingAbilityState
 	};
 };
 
 
 
 --[[
-    Sets all component data
+    Sets all component data.
 ]]
 function KolossosData.construct(root : BasePart, animationTracks : KolossosAnimationTracks)
-	---Set the world entity components, and call the systems.
+	----reference charge/grab data
 	local Charge = KolossosData.Charge
+	local Grab   = KolossosData.Grab
+
+	---so that you cant access these objects without having called construct first.
 	KolossosData.Entity = KOLOSSOS_ENTITY
 	KolossosData.World  = WORLD
+
+	---not configurable because it'd go out of sync with the sound
+	---although in the future we want support for dynamic mutation based on the animation speed.
 	WORLD:set(KOLOSSOS_ENTITY, Charge.Flash, {
-		FlashCount = 4;
+		FlashCount = 4; 
 		WaitBetweenFlash = 0.5;
 		Sound			 = Sounds["Charge Warn"];
 		SpeedIncreasePerFlash = 0.15;
@@ -59,6 +71,14 @@ function KolossosData.construct(root : BasePart, animationTracks : KolossosAnima
 		Drift    = true;
 		DriftRoughness = 15
 	} :: Components.VelocityComponent)  
+
+		
+	WORLD:set(KOLOSSOS_ENTITY, Grab.Flash, {
+		FlashCount    = 1;
+		FlashDuration = 0.2;
+		Sound		  = Sounds["KolossosSounds.Deprecated"].Danger,
+		Color 		  = CONFIG.GRAB_COLOR
+	} :: Components.FlashComponent)
 end;
 
 
@@ -91,10 +111,11 @@ end;
 
 type ComponentName     = string
 type ChargeAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale"
+type GrabAnimations			  = "Grab"
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
 type KolossosAnimationFolders = "Moveset"
 export type KolossosAbilities = "Charge" | "Grab"
-export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
+export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}, ["Grab"] : {[GrabAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 
 return KolossosData

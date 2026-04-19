@@ -42,7 +42,9 @@ end;
 
 
 --Services
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService 	 = game:GetService("RunService")
+local bool = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.dataTypes.bool)
 
 
 local VelocityPredictionConstant : number = Config.VELOCITY_PREDICTION
@@ -98,7 +100,7 @@ end;
 
 	---Hitbox variables
 	const HITBOX_ID  = HitboxUtils.GenerateHitboxID()
-	local Hits		: {Instance}	= {}
+	local Hits		: {[Instance] : boolean}	= {}
 	local HitCount 		=  0
 	
 	
@@ -162,7 +164,7 @@ end;
 						end;
 						local Hum : Humanoid = VictimChar:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 
-						if Hum and not table.find(Hits, VictimChar)  then 
+						if Hum and not Hits[VictimChar]  then 
 							if  HitCount >= (self.MaxHitCount or HitCount)   then 
 								self.OnHitboxEnded:Fire()
 								HitboxUtils.Disconnect(_conn)
@@ -170,7 +172,7 @@ end;
 							end;
 
 							HitCount += 1;
-							table.insert(Hits, VictimChar)
+							Hits[VictimChar] = true
 							---self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)
 							self.OnTriggered:Fire(Char, VictimChar)
 						end
@@ -179,9 +181,9 @@ end;
 				else
 					
 					for _, TaggedPart : BasePart in SpatialQueryResult do 
-						if not table.find(Hits,  TaggedPart) then 
+						if not Hits[TaggedPart]then 
 							HitCount += 1;
-							table.insert(Hits,  TaggedPart)
+							Hits[TaggedPart] = true
 							---self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)
 							self.OnTriggered:Fire(Char, TaggedPart)
 						end;

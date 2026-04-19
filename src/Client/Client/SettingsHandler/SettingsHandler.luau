@@ -13,7 +13,7 @@ const CHAR_SETTINGS= CONSTANTS["Character Settings"]
 local camera	   = workspace.CurrentCamera :: Camera
 
 local SettingsHandler = {
-	
+
 	_settings = {
 		["Field Of View"] 	 	 = {
 			Value   = PLR_SETTINGS.DEFAULT_FOV;
@@ -22,7 +22,7 @@ local SettingsHandler = {
 					self._lasttween:Cancel()
 					return;
 				end;
-				
+
 				self._lasttween = TweenService:Create(camera, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {FieldOfView = self.Value})
 				self._lasttween:Play()
 			end,
@@ -34,12 +34,18 @@ local SettingsHandler = {
 			Enum.KeyCode.F;
 			Enum.KeyCode.R
 		};
+		["Mouse Icon"] = {
+			Value = "rbxassetid://90965485528887";
+			Changed = function(self : {Value : string}, newCursor : string)
+				self.Value = newCursor
+			end,
+		}
 	};
 };
 
 local OnSettingChanged = Signal.new() :: Signal.Signal<SettingName, any>
 
-
+SettingsHandler.OnSettingChanged = OnSettingChanged
 SettingsHandler._settings["Field Of View"]:Changed()
 
 --[[
@@ -55,7 +61,7 @@ end;
 
 
 --[[
-
+	Returns a given setting.
 ]]
 function SettingsHandler:Get(settingName : SettingName) : (any)
 	return SettingsHandler._settings[settingName] :: (any);
