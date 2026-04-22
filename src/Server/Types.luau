@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Types				= require(ReplicatedStorage.Shared.Types)
 
@@ -33,6 +34,5 @@ export type SkinPack = {
 	Sounds 	   : Folder?;
 	Price 	   : number?;
 };
-
 
 return 0

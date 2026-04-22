@@ -71,13 +71,67 @@ export type Actor<T = string, StateNames = string> = {
 	AnimationTracks   : {[T] : AnimationTrack},
 	Rig			 : Model,
 	Folder		 : {Animations : Animations<T>, 
-					Sounds : Sounds, 
-					EmoteEffects : Emotes	},
+		Sounds : Sounds, 
+		EmoteEffects : Emotes	},
 	OnStunned	 : Signal.Signal<any>
 }
 
 
 type PreserveAnimations = boolean | (Animator : Animator) -> (boolean)
+
+
+export type function AddValueToTable(key, value)
+	
+	const NEWTYPE =  types.newtable()
+	
+	NEWTYPE:setproperty(types.copy(key), types.copy(value))
+	return NEWTYPE
+end;
+
+
+
+--[[
+	Set all the properties in a table to read-only.
+]]
+export type function SetReadOnly(t)
+	assert(t:is("table"), `Must pass a table to SetReadOnly`)
+
+	local OutType = types.newtable()
+
+	---copy over every readable property as read-only
+	for Key, Value in t:properties() do
+		if Value.read ~= nil then
+			local Value = types.copy(Value.read)
+
+			---recursive for nested tables
+			if Value:is("table") then
+				Value = SetReadOnly(Value)
+			end;
+
+			OutType:setreadproperty(Key, Value)
+		end;
+	end;
+
+	const INDEXER = t:readindexer()
+	if INDEXER ~= nil then
+		local Result = types.copy(INDEXER.result)
+
+		---recursive for nested tables
+		if Result:is("table") then
+			Result = SetReadOnly(Result)
+		end
+
+		OutType:setreadindexer(INDEXER.index, Result)
+	end;
+
+	---making sure to set the metatable.
+	const METATABLE = t:metatable()
+	if METATABLE ~= nil then
+		OutType:setmetatable(types.copy(METATABLE))
+	end;
+
+	return OutType;
+end;
 
 
 --Default using ability state.

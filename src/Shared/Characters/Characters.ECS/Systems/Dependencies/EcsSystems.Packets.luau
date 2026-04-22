@@ -15,7 +15,7 @@ return {
 		return {
 			packets = {
 			["Flash"] = Bytenet.definePacket({
-				value = Bytenet.string
+				value = Bytenet.string 
 			})
 		}
 		};

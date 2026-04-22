@@ -7,6 +7,9 @@ local TweenService 		 = game:GetService("TweenService")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerScriptService  = game:GetService("ServerScriptService")
 
+if RunService:IsServer() then
+	return 0;
+end;
 local Libraries 		 = ReplicatedStorage.Shared:FindFirstChild("Libraries")
 local Types				 = require(ReplicatedStorage.Shared.SharedTypes)
 local Utilities			 = require(ReplicatedStorage.Shared.Utilities.Utilities)

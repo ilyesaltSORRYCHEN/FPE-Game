@@ -15,6 +15,7 @@
 	Also handles disconnecting the humanoid connections.	
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DEFAULT_CONFIG	= require(script.Parent.Config)
 local JanitorLite		= require(script.Parent.litejanitor)
 
@@ -43,7 +44,7 @@ local BetterAnimateClass = {
 	
 	---PUBLIC:
 	---Constants
-	DEFAULT_FADE_TIME   = .2 :: number;
+	DEFAULT_FADE_TIME   = .2 :: number; 
 	MAIN_JANITOR		= JanitorLite.new();
 	
 	---Character instances
@@ -91,6 +92,7 @@ function BetterAnimateClass.new(character : Model, animationData : {[DefaultAnim
 	self.Character = character
 	self.Humanoid  = (self.Character:WaitForChild("Humanoid") :: Humanoid)
 	local Humanoid = self.Humanoid
+	local Animator = (Humanoid:WaitForChild("Animator")  :: Animator)
 	
 	---needed variables
 	local Janitor 	  	  = self.MAIN_JANITOR
@@ -273,10 +275,7 @@ function BetterAnimateClass.LoadAnimations(Animator : Animator, Animations : Fol
 	for _, Animation : Animation in Animations:GetChildren() do 
 
 		if Animation:IsA("Folder") then 
-			AnimationTracks[Animation.Name] = {}
-			for _, Anim in Animation:GetChildren() do 
-				AnimationTracks[Animation.Name][Anim.Name] = Animator:LoadAnimation(Anim :: any)
-			end
+			AnimationTracks[Animation.Name] = BetterAnimateClass.LoadAnimations(Animator, Animation)
 			continue
 		end
 
@@ -292,7 +291,7 @@ end;
 
 
 
-export type DefaultAnims = "Idle" | "Fall" | "Jump" | "Walk" | "Run"
+export type DefaultAnims = "Idle" | "Fall" | "Jump" | "Walk"
 
 export type AnimationTracks<T = string, Movement = DefaultAnims> = {
 	[T] : AnimationTrack;

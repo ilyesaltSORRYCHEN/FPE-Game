@@ -31,17 +31,17 @@ Utilities.SpeedMaxes = {}
 
 export type ForEachHandler<Key, Value> = (Value, Key) -> ()
 
- function Utilities.forEach<Key, Value>(input: { [Key]: Value }, handler: ForEachHandler<Key, Value>, Recursive : boolean) : ()
+function Utilities.forEach<Key, Value>(input: { [Key]: Value }, handler: ForEachHandler<Key, Value>, Recursive : boolean) : ()
 	for key, value in input do
 		handler(value, key)
 		if typeof(value) == "table" and Recursive then 
 			Utilities.forEach(value, handler)
 		end
 	end
- end
- 
+end
+
 function Utilities.FindFirstAncestorWhoseNameIs(_Inst : Instance, Name : string) : (Instance?)
-	 local Ancestor : Instance? = _Inst
+	local Ancestor : Instance? = _Inst
 	repeat 
 		Ancestor = Ancestor.Parent
 		task.wait()
@@ -51,26 +51,27 @@ function Utilities.FindFirstAncestorWhoseNameIs(_Inst : Instance, Name : string)
 	else 
 		return Ancestor :: (Instance);
 	end;
- end;
- 
+end;
+
 
 
 function Utilities.Tween(_Instance : any, TI : TweenInfo, Properties : {[string] : any}, TweenFunction : "Play"?) : (Tween)
 	if _Instance:GetAttribute('Tweenable') == false then return end
-	
+
 	local Tween : Tween = TweenService:Create(_Instance, TI, Properties)
 	if TweenFunction then
 		xpcall(Tween[TweenFunction](Tween), function(InstanceName : string)
-			
+
 			--print(`{TweenFunction} is not a valid member of Tween instance {InstanceName} :: {debug.traceback(`{Utilities:FormatTime(workspace:GetServerTimeNow())}`, 2)}`)
 		end, _Instance.Name)
 	end
-	
+
 	return Tween :: (Tween);
 end;
 
 
 
+local ParamCache = {};
 
 function Utilities.GetOverlapParams(Char : Model) : (OverlapParams)
 	local Params = OverlapParams.new()
@@ -102,7 +103,7 @@ function Utilities.DisconnectConnections(Connections : {RBXScriptConnection})
 			Connections[key] = nil
 			continue
 		elseif  typeof(Connection) == "table" then
-			
+
 			for i, Conn in Connection do 
 				if typeof(Conn) == "RBXScriptConnection" then 
 					Conn:Disconnect()
@@ -117,7 +118,7 @@ function Utilities.DisconnectConnections(Connections : {RBXScriptConnection})
 					end
 				end
 			end
-			
+
 			Connections[key] = nil
 			continue;
 		end
@@ -173,7 +174,7 @@ end
 end]]
 
 function Utilities.DictionairyLength(T : {[any] : any}) : (number)
-	
+
 	local n : number = 0
 	for k in T do 
 		n += 1
@@ -186,7 +187,7 @@ end;
 function Utilities.RandomFromDictionairy<K>(Dict : {[K] : any}) : (any)
 	local RandomVal = math.random(1, Utilities.DictionairyLength(Dict))
 	local n : number = 0
-	
+
 	for k : K, val : any in Dict do 
 		n += 1 
 		if RandomVal == n then 
@@ -197,6 +198,7 @@ end;
 
 
 function Utilities:Unindicate(Type)
+	local Player = Players.LocalPlayer
 	local IndicatedType = Type or workspace.Players.Survivors:GetChildren()
 
 	if Utilities:Typeof(IndicatedType, "table") then
@@ -257,13 +259,13 @@ function Utilities:Flash(SelectedCharacter : Model, Data : any?)
 		ExistingHighlight:Destroy()
 	else
 		local NewHighlight = Instance.new("Highlight")
-		
+
 		NewHighlight.Name = "Flash"
 		NewHighlight.FillColor = HighlightParams.Color.Fill
 		NewHighlight.OutlineColor = HighlightParams.Color.Outline
 		NewHighlight.DepthMode = HighlightParams.Depth
 		NewHighlight.Parent = SelectedCharacter
-		
+
 		ExistingHighlight = NewHighlight
 	end
 
@@ -379,9 +381,9 @@ function Utilities:Voiceline(SelectedCharacter, Line, Data)
 		end
 		return
 	end
-	
+
 	-- More later
-	
+
 	return
 end
 
@@ -406,7 +408,7 @@ function Utilities:CreateWarpBubble(Player, Material, Duration, Reversed)
 	}):Play()
 
 	Debris:AddItem(NewBubble, Duration or 1)
-	
+
 	return
 end
 
@@ -423,6 +425,7 @@ end]]
 
 function Utilities:Weld(SelectedCharacter: Player, CarriedCharacter, Weld, Data)
 	local Character = SelectedCharacter:IsA("Model") and SelectedCharacter or SelectedCharacter.Character
+	local Humanoid  = Character:WaitForChild("Humanoid")
 
 	local CarriedPlayer = Players:GetPlayerFromCharacter(CarriedCharacter)
 
@@ -639,7 +642,7 @@ end
 function Utilities:FormatUsername(Player)
 	local DisplayName = Player.DisplayName ~= "" and Player.DisplayName or ""
 	local Username = ("%s%s"):format(DisplayName, DisplayName ~= "" and ` (@{Player.Name})` or Player.Name)
-	
+
 	return Username
 end
 

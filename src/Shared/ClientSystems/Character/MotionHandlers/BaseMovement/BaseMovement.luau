@@ -111,6 +111,10 @@ function MovementHandler.SprintHandler(
 	end;
 	
 	table.insert(Connections, RunService.RenderStepped:Connect(function()
+		if StateMachine:IsState("Ability") and Animations.Run.IsPlaying then 
+			Animations.Run:Stop()
+			return;
+		end;
 		local Speed 		 : number  = Hum.MoveDirection.Magnitude
 		local IsHoldingShift : boolean = uis:IsKeyDown(Enum.KeyCode.LeftShift)
 		local StopSprintConditions = Speed < 0.5 and StateMachine:IsState("Idle") or not IsHoldingShift and StateMachine:IsState("Idle") or Hum.FloorMaterial == Enum.Material.Air and StateMachine:IsState("Idle")
@@ -125,7 +129,6 @@ function MovementHandler.SprintHandler(
 		elseif Hum.FloorMaterial == Enum.Material.Air then 
 			Run:Stop()
 		end;
-		
 	end))
 	
 	
@@ -145,7 +148,6 @@ function MovementHandler.FootstepSounds(Track : AnimationTrack, Sound : Folder |
 	local Hum 		 : Humanoid = Char:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 	stepOrStep = stepOrStep or "step"
 	Connections[#Connections + 1] = Track:GetMarkerReachedSignal(stepOrStep):Connect(function()
-		print(Hum.FloorMaterial)
 		if Hum.FloorMaterial == Enum.Material.Air then return end
 		SoundUtils.PlaySound(Origin, Sound, true)
 	end)

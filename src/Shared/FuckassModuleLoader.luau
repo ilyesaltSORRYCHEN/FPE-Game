@@ -2,12 +2,10 @@
 --[[
 	Shitty module loader i put together in like 5 mins
 	
-	author: Bread
-
 ]]
 
 ---hash table of functions that modules usually contain for initialization
-const INIT_FUNCTIONS = {
+local INIT_FUNCTIONS = {
 	"Init";
 	"init";
 	"Start";
@@ -24,7 +22,7 @@ local ModuleLoader = {}
 ]]
 function ModuleLoader.Load<T>(Modules : Folder)
 	if Modules:IsA("ModuleScript") then 
-		for key in require(Modules :: Instance) do 
+		for key in require(Modules) do 
 			if table.find(INIT_FUNCTIONS, key) then 
 				Modules[key](Modules)
 			end;
@@ -33,7 +31,7 @@ function ModuleLoader.Load<T>(Modules : Folder)
 	end;
 	
 	
-	for _, Module : Instance in Modules:GetDescendants()  do 
+	for _, Module : Instance | number | string in Modules:GetDescendants()  do 
 		if Module:IsA("ModuleScript") then 
 			xpcall(function()
 				local ModuleTable = require(Module)

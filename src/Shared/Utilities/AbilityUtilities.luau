@@ -85,16 +85,16 @@ end;
 
 
 const HEALING_FLASH = {
-				Color = {
-					Fill    = Color3.new(0, 1, 0.117647);
-					Outline = Color3.new(1, 1, 1)
-				};
-				Tween = {
-					FadeTime = 1
-				};
+	Color = {
+		Fill    = Color3.new(0, 1, 0.117647);
+		Outline = Color3.new(1, 1, 1)
+	};
+	Tween = {
+		FadeTime = 1
+	};
 	Transparency = {
-	Fill    = 0;
-	Outline = 0
+		Fill    = 0;
+		Outline = 0
 	}
 };
 
@@ -106,7 +106,7 @@ function AbilityUtilities.Heal(victim : Model, healAmount : number, healSound : 
 	---healSound = healSound or defaultsound :: Sound
 	local hum = victim:FindFirstChildWhichIsA("Humanoid")
 	local root= victim:FindFirstChild("HumanoidRootPart") :: BasePart
-	
+
 	if hum then
 		Utilities:Flash(victim, HEALING_FLASH)
 		SoundUtilities.PlaySound(root, healSound, true)
@@ -135,30 +135,31 @@ function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityT
 	linearVelocity.MaxForce = math.huge
 	linearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
 
+	local drag = 1
+	local now = workspace:GetServerTimeNow()
 	local self : VelocityConnection = {
 		Destroy 	 = VelocityConnectionDestroy;
 		_vectorforce = linearVelocity;
 		_attachment  = attachment;
 		_conn		 = _velocityconn :: RBXScriptConnection
 	}
-	local drag = 1
-	local now = workspace:GetServerTimeNow()
-	_velocityconn = RunService.Heartbeat:Connect(function(a0: number) 
+	_velocityconn = RunService.PreSimulation:Connect(function(dt: number) 
 		if ((workspace:GetServerTimeNow() - now) > duration :: number) then 
 			self:Destroy()
 			return;
 		end;
 		if decay then 
-			drag += 0.4
+			drag += .55
 		end;
 		if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
 			root.CFrame =	CFrame.lookAt(root.Position, root.Position + camera.CFrame.LookVector * Vector3.new(1, 0, 1))
 		end;
-
+		local FinalVelocity = (VelocityForce * CONSTANTS["Server Settings"].VELOCITY_SCALING - (decay and drag or 0))
+		FinalVelocity *= 0.9 ^ (dt * 60)
 		linearVelocity.LineDirection = root.CFrame.LookVector
-		linearVelocity.LineVelocity  = VelocityForce * CONSTANTS["Server Settings"].VELOCITY_SCALING - (decay and drag or 0)
-	end)
+		linearVelocity.LineVelocity  = FinalVelocity
 
+	end)
 	self._conn = _velocityconn
 
 	return self 
@@ -167,8 +168,8 @@ end;
 
 type VelocityConnection = {
 	Destroy 	 : (self : VelocityConnection) -> ();
-	_vectorforce : LinearVelocity;
-	_attachment  : Attachment;
+	read _vectorforce : LinearVelocity;
+	read _attachment  : Attachment;
 	_conn 		 : RBXScriptConnection
 } 
 export type VelocityType = "Follow Camera" | "Follow Mouse" | "Omnidirectional Follow Mouse" | "Omnidirectional Follow Camera";

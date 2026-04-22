@@ -181,7 +181,7 @@ end;
 				else
 					
 					for _, TaggedPart : BasePart in SpatialQueryResult do 
-						if not Hits[TaggedPart]then 
+						if not Hits[TaggedPart] then 
 							HitCount += 1;
 							Hits[TaggedPart] = true
 							---self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)

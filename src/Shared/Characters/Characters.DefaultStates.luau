@@ -11,7 +11,7 @@ local States = {}
 function States.RefreshStates(Statemachine : Types.StateMachine<"Idle" | "Ability">, Character : Model, Animations : {[any] : any})
 	local Hum  : Humanoid = Character:WaitForChild("Humanoid") :: Humanoid
 	local Animator : Animator = Hum:WaitForChild("Animator") 	:: Animator
-	
+
 	local States = {
 		{
 			["Name"] = "Idle";
@@ -44,13 +44,13 @@ function States.RefreshStates(Statemachine : Types.StateMachine<"Idle" | "Abilit
 				end;
 				Hum.WalkSpeed = 0
 			end,
-			
+
 			Enter   = function(Old_State : Types.State, Info : Types.UsingAbilityState) : (boolean)
-					if Old_State.Name == "UsingAbility" or Old_State.Name == "Stunned" or Old_State.Name == "Endlag" then
-						return false;
-					end;
-					
-					if Info then
+				if Old_State.Name == "UsingAbility" or Old_State.Name == "Stunned" or Old_State.Name == "Endlag" then
+					return false;
+				end;
+
+				if Info then
 
 					if Info.WalkSpeed then 
 						Hum.WalkSpeed = Info.WalkSpeed :: number
@@ -58,7 +58,7 @@ function States.RefreshStates(Statemachine : Types.StateMachine<"Idle" | "Abilit
 					if  Info.JumpPower then 
 						Hum.JumpPower = Info.JumpPower :: number
 					end;
-				
+
 					if typeof(Info.PreserveAnimations) == "function" then 
 						Info.PreserveAnimations(Hum:FindFirstChildWhichIsA('Animator') :: Animator)
 					end;

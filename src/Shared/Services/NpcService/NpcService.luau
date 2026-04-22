@@ -69,8 +69,8 @@ function NPCService.construct(livingEntity : Model , ... : NPCInstanceComponents
 	local Idle				  = ReplicatedStorage.Shared.Characters.Executioner.Kolossos.Animations.Movement.Idle
 	Animator:LoadAnimation(Idle):Play()
 	
-	local Path				  = Pathfinder.FindPath(Root.Position, Vector3.new(0, 5, 0), livingEntity) :: {Vector3}
-
+	local now = workspace:GetServerTimeNow()
+	local Path				  =  Pathfinder.FindPath(Root.Position, Vector3.new(0, 5, 0), livingEntity) :: {Vector3}
 	
 	---TODO: PATHFIND TRACE TEST, TBR.
 	for Key : number, Point : Vector3 in Path do 

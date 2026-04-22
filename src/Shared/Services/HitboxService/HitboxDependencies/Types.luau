@@ -39,7 +39,7 @@ export type HitboxModuleInstance = {
 	_connections	 : {[string] : RBXScriptConnection},
 }
 
-export type Start  		 = (self:HitboxModuleInstance, Origin:BasePart, Duration:number, HitboxData:HitboxData, ForceParams:OverlapParams) -> string
+export type Start  		 = (self:HitboxModuleInstance, Origin:BasePart, Duration:number, HitboxData:HitboxData?, ForceParams:OverlapParams?) -> string
 export type Stop 		 = (self:HitboxModuleInstance, HitboxID:string) -> ()
 
 

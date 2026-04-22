@@ -3,8 +3,7 @@
 
 --[[
 	Finite state machine.
-
-	Author: @chenerations(@cpuregister)
+	Made by some guy I forgot, functionality added by psych(bread)
 ]]
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
@@ -64,6 +63,7 @@ end;
 
 --[[
 	Switch with a guard clause
+	@param self - dear god am I gonna specify what self is in every method? YOU KNOW WHAT IT IS.
 	@param Next_State_Name - The name of the next state;
 ]]
 function StateMachines.GuardClauseSwitch(self : Types.StateMachine, Next_State_Name: string) 
@@ -75,13 +75,14 @@ end;
 
 --[[
 	Create the states.
+	@param self - Fuck this.
 	@param States - The input states for the statemachine.
 	@param InitialStateName - The initial state.
 ]]
 function StateMachines.CreateStates(self : Types.StateMachine, States: {State}, InitialStateName: string): ()
-	for _, StateObject:State in States do 
+	for _, StateObject : any in States do 
 		self.States[StateObject.Name] = StateObject
-	end
+	end;
 	self._starttime   = workspace:GetServerTimeNow()
 	
 	
@@ -92,6 +93,7 @@ end;
 
 --[[
 	Returns whether the statemachine is inside of the given state.
+	@param self  - jjfzl;kcxjxl;zkmlbkmzgflkmzfd.
 	@param State - A given state.
 ]]
 function StateMachines.IsState(self : Types.StateMachine, State:string): (boolean)
@@ -105,17 +107,15 @@ end;
 ]]
 function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ...: T...): ()
 	local Next_State:State 	  		= self.States[Next_State_Name]
-	if not Next_State then
-		print(`No state named {Next_State}`)
-		return;
-	end;
+	if not Next_State then print(`No state named {Next_State}`) return end
 
 	local Old_State_Name :string 		 = self.CurrentState 		   :: string
 	local Old_State		 :State 		 = self.States[Old_State_Name] :: State
 	
+	
 	local valid : boolean 
 	if Next_State.Enter then 
-		valid = Next_State.Enter(Old_State) 
+		valid = Next_State.Enter(Old_State :: State, ...) 
 	end
 	
 	if valid then 

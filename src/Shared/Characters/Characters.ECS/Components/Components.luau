@@ -2,7 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared            = ReplicatedStorage.Shared
-
+local Types				= require(Shared.Types)
 
 
 --[[
@@ -17,7 +17,7 @@ const COMPONENTS = Components
 
 export type ComponentName = keyof<typeof(COMPONENTS)>
 
-export type FlashComponent = {
+export type FlashComponent = (Types.SetReadOnly<{
 	SpeedIncreasePerFlash : number?;
 	WaitBetweenFlash      : number?;
 	FlashCount            : number?;
@@ -27,7 +27,9 @@ export type FlashComponent = {
 	Transparency		  : number?;
 	OutlineTransparency	  : number?;
 	Sound 				  : Sound?
-}
+}>)
+
+
 
 export type VelocityComponent = {
 	Drift    : boolean?;
