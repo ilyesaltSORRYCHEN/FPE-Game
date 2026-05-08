@@ -1,6 +1,11 @@
-local moduleLoader = require(game.ReplicatedStorage.Shared.FuckassModuleLoader)
+local ReplicatedStorage = game:GetService('ReplicatedStorage')
 
-moduleLoader.Load(script.Parent)
+local ModuleLoader		= require(ReplicatedStorage.Shared.ModuleLoader)
+local PlayerSystems		= ReplicatedStorage.Shared.ClientSystems.Player
+
+task.spawn(ModuleLoader.Load, PlayerSystems)
+task.spawn(ModuleLoader.Load, script)
+
 --[[local CharacterManager = require(script.ClientCharacterManager.Main)
 
 CharacterManager.new(game.Players.LocalPlayer, {Type = "Survivor",

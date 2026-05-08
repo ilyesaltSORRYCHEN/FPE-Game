@@ -4,7 +4,7 @@ local Shared			= ReplicatedStorage.Shared
 
 
 return {
-	["NPCService"] = require(Shared.Services.NPC.NPCService)
+	["NPCService"] = require(Shared.Services.NpcService.NpcService)
 	---["RoundHandler"]   = require(Services.RoundCycleService.Init)
 	
 }

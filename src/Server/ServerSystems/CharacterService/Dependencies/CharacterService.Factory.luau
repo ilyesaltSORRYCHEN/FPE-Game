@@ -20,16 +20,24 @@ local CharacterFactory = {}
 ]]
 function CharacterFactory.SetCharacter(Player : Player, Data : ServerTypes.DefaultCharacterData) : (Model)
 	local DefaultSkin  = Data.Skins.Default
-	local NewCharacter = DefaultSkin.Model:Clone()
-	local OldChar	   = Player.Character
+	local NewCharacter = DefaultSkin.Model:Clone() :: Model
+	local OldChar	   = Player.Character :: Model
+	
+	local OldCharPosition = OldChar:GetPivot();
+	
+	
 	if OldChar then 
 		OldChar:Destroy()
 	end;
 	
 	---Set the character, and then send the packet to
 	---the client that they successfully switched characters (although this is in characterservice's constructor, not here)
+	NewCharacter.Name = Player.Name
 	Player.Character = NewCharacter
-	NewCharacter.Parent = workspace
+	NewCharacter.Parent = workspace.Players:FindFirstChild(`{Data.Type}s`)
+	
+	NewCharacter:PivotTo(OldCharPosition)
+	
 	return NewCharacter :: (Model);
 end;
 

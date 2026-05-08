@@ -18,11 +18,11 @@ local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
 local Components   = require(CharacterEcs.Components.Components)
 local Types        = require(Shared.Types)
 local Data         = require(Dependencies["Kolossos.Data"])
-local Network      = require(Dependencies["Kolossos.Network"])
+--local Network      = require(Dependencies["Kolossos.Network"])
 const CONFIG	   = require(Dependencies["Kolossos.Config"])
 local AbilityUtils = require(Shared.Utilities.AbilityUtilities)
 
-Network = Network.packets
+--Network = Network.packets
 ---local UserInputService  = game:GetService('UserInputService')
 
 local jecs              = require(Shared.Packages.Jecs.jecs)
@@ -36,12 +36,12 @@ local KolossosSounds	= script.Parent.Sounds ---TODO: No instances in vsc;
 
 
 ---Constants (in this case, ability network packets)
-const CHARGE_PACKET     = Network.Charge
+--const CHARGE_PACKET     = Network.Charge
 
 local KolossosInit = {
 	GetAbilities = Data.GetAbilities;
 	["Charge"]   = function(characterClassObject : ClientKolossosObject, kolossosWorld : jecs.World, kolossosEntity : jecs.Entity)
-		CHARGE_PACKET.send("Charge Begin")
+		--CHARGE_PACKET.send("Charge Begin")
 		local animationTracks = characterClassObject.AnimationTracks
 		local animator		  = characterClassObject.Humanoid:FindFirstChildWhichIsA("Animator") :: Animator
 		local character       = characterClassObject.Character
@@ -49,9 +49,9 @@ local KolossosInit = {
 		local statemachine	  = characterClassObject.StateMachine
 		
 		local ChargeSounds	= KolossosSounds:FindFirstChild("Charge") :: {[any] : any}
-		local ChargeStartup = animationTracks.Moveset.Charge.ChargeStartup
-		local ChargeRun	    = animationTracks.Moveset.Charge.ChargeRun
-		local ImpaleRun     = animationTracks.Moveset.Charge.ChargeImpale
+		local ChargeStartup = animationTracks.Moveset.ChargeStartup
+		local ChargeRun	    = animationTracks.Moveset.ChargeRun
+		local ImpaleRun     = animationTracks.Moveset.ChargeImpale
 		local _velocityconn
 		local breathingSound : Sound
 		statemachine:Switch("Ability", Data.Charge.State)
@@ -76,7 +76,7 @@ local KolossosInit = {
 			SoundUtilities.PlaySound(root, ChargeWarn, true)
 		end)]]
 		ChargeRun:GetMarkerReachedSignal("step"):Connect(function()
-			SoundUtilities.PlaySound(root, ChargeSounds.Step, true, true)
+			SoundUtilities.PlaySound(root, ChargeSounds.Step, true)
 		end)
 
 		task.delay(ChargeStartup.Length * 4.1, function()
@@ -88,7 +88,7 @@ local KolossosInit = {
 		end)
 
 		ImpaleRun:GetMarkerReachedSignal("step"):Connect(function()
-			SoundUtilities.PlaySound(root, ChargeSounds.Step, true, true)
+			SoundUtilities.PlaySound(root, ChargeSounds.Step, true)
 		end)
 
 
@@ -125,11 +125,10 @@ end;
 
 
 
-function KolossosInit:Init(root : BasePart, animationTracks : Data.KolossosAnimationTracks)  
+function KolossosInit:Init(characterClassObject : ClientKolossosObject, animationTracks : Data.KolossosAnimationTracks)  
 	if RunService:IsServer() then 
 		return;
 	end;
-	
 	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("hit"):Connect(function()
 		---TODO:SPAWN_HITBOX
 	end)
@@ -137,13 +136,12 @@ function KolossosInit:Init(root : BasePart, animationTracks : Data.KolossosAnima
 	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("step"):Connect(function()
 		SoundUtilities.PlaySound(root, KolossosSounds.Movement.Step, true, true)
 	end)
-	
-	Data.construct(root, animationTracks)
+
+	characterClassObject.Animate:SetSpeed(CONFIG.ANIMATION_SPEED)
+	characterClassObject.Animate:SetScale(20)
+	Data.construct(characterClassObject.HumanoidRootPart, animationTracks)
 end;
 
 type ClientKolossosObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.KolossosAnimationTracks>
-
-
-
 
 return KolossosInit
