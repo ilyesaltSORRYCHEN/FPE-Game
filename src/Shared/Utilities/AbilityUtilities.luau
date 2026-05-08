@@ -6,8 +6,9 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local UserInputService  = game:GetService('UserInputService')
 
 ---Dependencies
-local Utilities = require(script.Parent.Utilities)
-const CONSTANTS = require(ReplicatedStorage.Shared.Constants)
+local Utilities 	 = require(script.Parent.Utilities)
+local SoundUtilities = require(script.Parent.SoundUtilities)
+const CONSTANTS 	 = require(ReplicatedStorage.Shared.Constants)
 
 
 ---Cached functions
@@ -25,59 +26,92 @@ local AbilityUtilities = {}
 --[[
 	Keeps a character constrained to a bone, with an optional given offset.
 ]]
-function AbilityUtilities.KeepCharacterConstrained(AttackerBone : Bone,
-	Victim : Model,
-	Offset : CFrame
+function AbilityUtilities.KeepCharacterConstrained(attackerBone : Bone,
+	victim : Model,
+	offset : CFrame
 ) : (RigidConstraint?)
 
-	local AttackerChar : Model = AttackerBone:FindFirstAncestorOfClass("Model")   :: Model
-	local VictimRoot : BasePart = Victim:FindFirstChild("HumanoidRootPart", true) :: BasePart
-	local VictimHum  : Humanoid = Victim:FindFirstChildWhichIsA("Humanoid", true) :: Humanoid
+	local attackerChar : Model = attackerBone:FindFirstAncestorOfClass("Model")   :: Model ---TODO: This is ass.
+	local victimRoot : BasePart = victim:FindFirstChild("HumanoidRootPart", true) :: BasePart
+	local victimHum  : Humanoid = victim:FindFirstChildWhichIsA("Humanoid", true) :: Humanoid
 
-	if not VictimRoot then
+	if not victimRoot then
 		return nil;
 	end; 
 
-	local AttackerPlayer : Player = Players:GetPlayerFromCharacter(AttackerChar) :: Player
-
-	--Creating instances.
-	local AttackerRoot: BasePart = AttackerChar:FindFirstChild("HumanoidRootPart") :: BasePart
-	local AttackerHum : Humanoid = AttackerChar:FindFirstChild("Humanoid") 		   :: Humanoid
+	local attackerPlayer : Player = Players:GetPlayerFromCharacter(attackerChar) :: Player
+	local attackerRoot: BasePart = attackerChar:FindFirstChild("HumanoidRootPart") :: BasePart
+	local attackerHum : Humanoid = attackerChar:FindFirstChild("Humanoid") 		   :: Humanoid
 
 
-	AttackerRoot:SetNetworkOwner(nil)
-	VictimRoot:SetNetworkOwner(nil)
-	VictimHum.PlatformStand = true
+	attackerRoot:SetNetworkOwner(nil)
+	victimRoot:SetNetworkOwner(nil)
+	victimHum.PlatformStand = true
 
-	VictimRoot.Anchored = true
+	---yeah we have to pull this bs or the victim's character
+	---spams a running animation at high speed. GREAT IDE GUYS.
+	victimRoot.Anchored = true
 	task.wait(0.025)
-	VictimRoot.Anchored = false
-	AttackerHum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	victimRoot.Anchored = false
+	attackerHum:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 
 	task.delay(0.3, function()
 		---Alternatively, we can keep network owner to nil.
-		AttackerRoot:SetNetworkOwner(AttackerPlayer)
-		AttackerHum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		attackerRoot:SetNetworkOwner(attackerPlayer)
+		attackerHum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 	end)
 
-	VictimRoot.Massless = true
+	victimRoot.Massless = true
 
 	local RigidConst : RigidConstraint = Instance.new("RigidConstraint")
 	local Att1 : Attachment, Att2 : Attachment = Instance.new("Attachment"), Instance.new("Attachment")
 
 	--Setting offsets & parenting.
-	Att1.CFrame *=  Offset
-	Att1.Parent =   AttackerBone;
-	Att2.Parent =   VictimRoot
+	Att1.CFrame *=  offset
+	Att1.Parent =   attackerBone;
+	Att2.Parent =   victimRoot
 
 	--Setting attachments
 	RigidConst.Attachment0 = Att1; 
 	RigidConst.Attachment1 = Att2
 
-	RigidConst.Parent = VictimRoot;
+	RigidConst.Parent = victimRoot;
 
 	--return the rigid constraint.
 	return RigidConst :: (RigidConstraint);
+end;
+
+
+
+
+const HEALING_FLASH = {
+	Color = {
+		Fill    = Color3.new(0, 1, 0.117647);
+		Outline = Color3.new(1, 1, 1)
+	};
+	Tween = {
+		FadeTime = 1
+	};
+	Transparency = {
+		Fill    = 0;
+		Outline = 0
+	}
+};
+
+--[[
+	Function used to heal a player/character.
+]]
+function AbilityUtilities.Heal(victim : Model, healAmount : number, healSound : Sound)
+	victim	  = if victim:IsA("Player") then victim.Character :: Model else victim :: Model
+	---healSound = healSound or defaultsound :: Sound
+	local hum = victim:FindFirstChildWhichIsA("Humanoid")
+	local root= victim:FindFirstChild("HumanoidRootPart") :: BasePart
+
+	if hum then
+		Utilities:Flash(victim, HEALING_FLASH)
+		SoundUtilities.PlaySound(root, healSound, true)
+		hum.Health += healAmount
+	end;
 end;
 
 
@@ -89,11 +123,10 @@ local function VelocityConnectionDestroy(self : VelocityConnection)
 	self._attachment:Destroy()
 	self._conn:Disconnect()
 end;
-
 --[[
-
+	The general velocity used for abilities.
 ]]
-function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityType, VelocityForce : number, duration : number?) : (VelocityConnection)
+function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityType, VelocityForce : number, duration : number?, decay : boolean?) : (VelocityConnection)
 	duration = duration or 9999
 	local _velocityconn : RBXScriptConnection?
 	local camera		= workspace.CurrentCamera :: Camera
@@ -101,28 +134,32 @@ function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityT
 	local linearVelocity 	= Utilities.Make("LinearVelocity", {Parent = root, Attachment0 = attachment, Enabled = true}) 	:: LinearVelocity
 	linearVelocity.MaxForce = math.huge
 	linearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
-	
+
+	local drag = 1
+	local now = workspace:GetServerTimeNow()
 	local self : VelocityConnection = {
 		Destroy 	 = VelocityConnectionDestroy;
 		_vectorforce = linearVelocity;
 		_attachment  = attachment;
 		_conn		 = _velocityconn :: RBXScriptConnection
 	}
-
-	local now = workspace:GetServerTimeNow()
-	_velocityconn = RunService.Heartbeat:Connect(function(a0: number) 
+	_velocityconn = RunService.PreSimulation:Connect(function(dt: number) 
 		if ((workspace:GetServerTimeNow() - now) > duration :: number) then 
 			self:Destroy()
 			return;
 		end;
+		if decay then 
+			drag += .55
+		end;
 		if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
 			root.CFrame =	CFrame.lookAt(root.Position, root.Position + camera.CFrame.LookVector * Vector3.new(1, 0, 1))
 		end;
-		
+		local FinalVelocity = (VelocityForce * CONSTANTS["Server Settings"].VELOCITY_SCALING - (decay and drag or 0))
+		FinalVelocity *= 0.9 ^ (dt * 60)
 		linearVelocity.LineDirection = root.CFrame.LookVector
-		linearVelocity.LineVelocity  = VelocityForce * CONSTANTS["Server Settings"].VELOCITY_SCALING
+		linearVelocity.LineVelocity  = FinalVelocity
+
 	end)
-	
 	self._conn = _velocityconn
 
 	return self 
@@ -131,10 +168,10 @@ end;
 
 type VelocityConnection = {
 	Destroy 	 : (self : VelocityConnection) -> ();
-	_vectorforce : LinearVelocity;
-	_attachment  : Attachment;
+	read _vectorforce : LinearVelocity;
+	read _attachment  : Attachment;
 	_conn 		 : RBXScriptConnection
 } 
-type VelocityType = "Follow Camera" | "Follow Mouse" | "Omnidirectional Follow Mouse" | "Omnidirectional Follow Camera";
+export type VelocityType = "Follow Camera" | "Follow Mouse" | "Omnidirectional Follow Mouse" | "Omnidirectional Follow Camera";
 
 return AbilityUtilities

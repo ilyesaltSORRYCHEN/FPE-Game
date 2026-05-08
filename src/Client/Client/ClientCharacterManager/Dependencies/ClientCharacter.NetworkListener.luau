@@ -14,7 +14,7 @@ local SharedNetwork = require(Shared.BaseNetwork)
 
 local ClientCharacter = require(script.Parent.Parent.Main)
 
-SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo : any)
+SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo)
 	ClientCharacter.new(Plr, actorInfo :: Types.ActorInfo)
 end)
 

@@ -1,17 +1,14 @@
 local Utilities = {}
 
-
-local Debris			= game:GetService("Debris")
-local Players 		 	= game:GetService("Players")
-local TweenService		= game:GetService("TweenService")
-local SoundService 		= game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 
 ---local Assets 		= Shared:WaitForChild("Assets")
 ---local Libraries 	= Shared:WaitForChild("Libraries")
 ---local ClientSystems = Shared:WaitForChild("ClientSystems")
-
 
 ---local Types  = require(Shared.SharedTypes)
 
@@ -31,99 +28,93 @@ Utilities.SpeedMaxes = {}
 
 export type ForEachHandler<Key, Value> = (Value, Key) -> ()
 
- function Utilities.forEach<Key, Value>(input: { [Key]: Value }, handler: ForEachHandler<Key, Value>, Recursive : boolean) : ()
+function Utilities.forEach<Key, Value>(input: { [Key]: Value }, handler: ForEachHandler<Key, Value>, Recursive: boolean): ()
 	for key, value in input do
 		handler(value, key)
-		if typeof(value) == "table" and Recursive then 
+		if typeof(value) == "table" and Recursive then
 			Utilities.forEach(value, handler)
 		end
 	end
- end
- 
-function Utilities.FindFirstAncestorWhoseNameIs(_Inst : Instance, Name : string) : (Instance?)
-	 local Ancestor : Instance? = _Inst
-	repeat 
+end
+
+function Utilities.FindFirstAncestorWhoseNameIs(_Inst: Instance, Name: string): Instance?
+	local Ancestor: Instance? = _Inst
+	repeat
 		Ancestor = Ancestor.Parent
 		task.wait()
 	until Ancestor.Name == Name or Ancestor == workspace or Ancestor == ReplicatedStorage
-	if Ancestor == workspace then 
-		return nil;
-	else 
-		return Ancestor :: (Instance);
-	end;
- end;
- 
+	if Ancestor == workspace then
+		return nil
+	else
+		return Ancestor :: Instance
+	end
+end
 
+function Utilities.Tween(_Instance: any, TI: TweenInfo, Properties: { [string]: any }, TweenFunction: "Play"?): Tween
+	if _Instance:GetAttribute("Tweenable") == false then
+		return
+	end
 
-function Utilities.Tween(_Instance : any, TI : TweenInfo, Properties : {[string] : any}, TweenFunction : "Play"?) : (Tween)
-	if _Instance:GetAttribute('Tweenable') == false then return end
-	
-	local Tween : Tween = TweenService:Create(_Instance, TI, Properties)
+	local Tween: Tween = TweenService:Create(_Instance, TI, Properties)
 	if TweenFunction then
-		xpcall(Tween[TweenFunction](Tween), function(InstanceName : string)
-			
+		xpcall(Tween[TweenFunction](Tween), function(InstanceName: string)
+
 			--print(`{TweenFunction} is not a valid member of Tween instance {InstanceName} :: {debug.traceback(`{Utilities:FormatTime(workspace:GetServerTimeNow())}`, 2)}`)
 		end, _Instance.Name)
 	end
-	
-	return Tween :: (Tween);
-end;
 
+	return Tween :: Tween
+end
 
+local ParamCache = {}
 
-
-function Utilities.GetOverlapParams(Char : Model) : (OverlapParams)
+function Utilities.GetOverlapParams(Char: Model): OverlapParams
 	local Params = OverlapParams.new()
-	Params.FilterDescendantsInstances = {Char}
-	return Params;
-end;
+	Params.FilterDescendantsInstances = { Char }
+	return Params
+end
 
-function Utilities.GetRaycastParams(Char : Model) : (OverlapParams)
+function Utilities.GetRaycastParams(Char: Model): OverlapParams
 	local Params = RaycastParams.new()
-	Params.FilterDescendantsInstances = {Char}
-	return Params;
-end;
-
-
-
-
-
+	Params.FilterDescendantsInstances = { Char }
+	return Params
+end
 
 --[[
 	Disonnect a table of rbxscriptconnections.
 	@param Connections - yeah.
 ]]
 
-function Utilities.DisconnectConnections(Connections : {RBXScriptConnection})
-	if not Connections then return end
-	for key, Connection in Connections do 
-		if typeof(Connection) == "RBXScriptConnection" then 
+function Utilities.DisconnectConnections(Connections: { RBXScriptConnection })
+	if not Connections then
+		return
+	end
+	for key, Connection in Connections do
+		if typeof(Connection) == "RBXScriptConnection" then
 			Connection:Disconnect()
 			Connections[key] = nil
 			continue
-		elseif  typeof(Connection) == "table" then
-			
-			for i, Conn in Connection do 
-				if typeof(Conn) == "RBXScriptConnection" then 
+		elseif typeof(Connection) == "table" then
+			for i, Conn in Connection do
+				if typeof(Conn) == "RBXScriptConnection" then
 					Conn:Disconnect()
 					Connection[i] = nil
 					continue
-				elseif  typeof(Conn) == "table" then
-					for v, NestedConnection in Conn do 
-						if typeof(NestedConnection) == "RBXScriptConnection" then 
+				elseif typeof(Conn) == "table" then
+					for v, NestedConnection in Conn do
+						if typeof(NestedConnection) == "RBXScriptConnection" then
 							NestedConnection:Disconnect()
 							Conn[v] = nil
 						end
 					end
 				end
 			end
-			
+
 			Connections[key] = nil
-			continue;
+			continue
 		end
 	end
 end
-
 
 --[[function Utilities:Indicate(Type)
 	local Player = Players.LocalPlayer
@@ -172,31 +163,29 @@ end
 	end
 end]]
 
-function Utilities.DictionairyLength(T : {[any] : any}) : (number)
-	
-	local n : number = 0
-	for k in T do 
+function Utilities.DictionairyLength(T: { [any]: any }): number
+	local n: number = 0
+	for k in T do
 		n += 1
-	end;
-	return n :: (number);
-end;
-
+	end
+	return n :: number
+end
 
 ---Returns a random value from a dictionairy.
-function Utilities.RandomFromDictionairy<K>(Dict : {[K] : any}) : (any)
+function Utilities.RandomFromDictionairy<K>(Dict: { [K]: any }): any
 	local RandomVal = math.random(1, Utilities.DictionairyLength(Dict))
-	local n : number = 0
-	
-	for k : K, val : any in Dict do 
-		n += 1 
-		if RandomVal == n then 
-			return val :: (any);
-		end;
-	end;
-end;
+	local n: number = 0
 
+	for k: K, val: any in Dict do
+		n += 1
+		if RandomVal == n then
+			return val :: any
+		end
+	end
+end
 
 function Utilities:Unindicate(Type)
+	local Player = Players.LocalPlayer
 	local IndicatedType = Type or workspace.Players.Survivors:GetChildren()
 
 	if Utilities:Typeof(IndicatedType, "table") then
@@ -207,7 +196,7 @@ function Utilities:Unindicate(Type)
 				if ExistingIndicator then
 					for i, UI: ImageLabel in ExistingIndicator:GetChildren() do
 						TweenService:Create(UI, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-							["ImageTransparency"] = 1;
+							["ImageTransparency"] = 1,
 						}):Play()
 					end
 
@@ -223,7 +212,7 @@ function Utilities:Unindicate(Type)
 		if ExistingIndicator then
 			for i, UI: ImageLabel in ExistingIndicator:GetChildren() do
 				TweenService:Create(UI, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-					["ImageTransparency"] = 1;
+					["ImageTransparency"] = 1,
 				}):Play()
 			end
 
@@ -234,36 +223,36 @@ function Utilities:Unindicate(Type)
 	end
 end
 
-function Utilities:Flash(SelectedCharacter : Model, Data : any?)
+function Utilities:Flash(SelectedCharacter: Model, Data: any?)
 	local ExistingHighlight = SelectedCharacter:FindFirstChild("Flash") :: Highlight
 
 	local HighlightParams = {
 		["Tween"] = {
-			["FadeTime"] = Data and Data.Tween and Data.Tween.FadeTime or 0.6;
-			["Delay"] = Data and Data.Tween and Data.Tween.Delay or 0;
-		};
+			["FadeTime"] = Data and Data.Tween and Data.Tween.FadeTime or 0.6,
+			["Delay"] = Data and Data.Tween and Data.Tween.Delay or 0,
+		},
 		["Color"] = {
-			["Fill"] = Data and Data.Color and Data.Color.Fill or Color3.new(1, 0, 0);
-			["Outline"] = Data and Data.Color and Data.Color.Outline or Color3.new(1, 1, 1);
-		};
+			["Fill"] = Data and Data.Color and Data.Color.Fill or Color3.new(1, 0, 0),
+			["Outline"] = Data and Data.Color and Data.Color.Outline or Color3.new(1, 1, 1),
+		},
 		["Transparency"] = {
-			["Fill"] = Data and Data.Transparency and Data.Transparency.Fill or 0.5;
-			["Outline"] = Data and Data.Transparency and Data.Transparency.Outline or 0;
-		};
-		["Depth"] = Data and Data.Depth or Enum.HighlightDepthMode.Occluded;
+			["Fill"] = Data and Data.Transparency and Data.Transparency.Fill or 0.5,
+			["Outline"] = Data and Data.Transparency and Data.Transparency.Outline or 0,
+		},
+		["Depth"] = Data and Data.Depth or Enum.HighlightDepthMode.Occluded,
 	}
 
 	if ExistingHighlight and ExistingHighlight.FillTransparency >= 1 and ExistingHighlight.OutlineTransparency >= 1 then
 		ExistingHighlight:Destroy()
 	else
 		local NewHighlight = Instance.new("Highlight")
-		
+
 		NewHighlight.Name = "Flash"
 		NewHighlight.FillColor = HighlightParams.Color.Fill
 		NewHighlight.OutlineColor = HighlightParams.Color.Outline
 		NewHighlight.DepthMode = HighlightParams.Depth
 		NewHighlight.Parent = SelectedCharacter
-		
+
 		ExistingHighlight = NewHighlight
 	end
 
@@ -271,10 +260,14 @@ function Utilities:Flash(SelectedCharacter : Model, Data : any?)
 	ExistingHighlight.OutlineTransparency = HighlightParams.Transparency.Outline
 
 	task.delay(HighlightParams.Tween.Delay, function()
-		TweenService:Create(ExistingHighlight, TweenInfo.new(HighlightParams.Tween.FadeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-			["FillTransparency"] = 1;
-			["OutlineTransparency"] = 1;
-		}):Play()
+		TweenService:Create(
+			ExistingHighlight,
+			TweenInfo.new(HighlightParams.Tween.FadeTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+			{
+				["FillTransparency"] = 1,
+				["OutlineTransparency"] = 1,
+			}
+		):Play()
 		task.delay(HighlightParams.Tween.FadeTime, function()
 			if ExistingHighlight then
 				ExistingHighlight:Destroy()
@@ -297,12 +290,12 @@ end
 
 function Utilities:Voiceline(SelectedCharacter, Line, Data)
 	local FinalData = {
-		["Prioritize"] = Data and Data.Prioritize or false;
-		["Volume"] = Data and Data.Volume or 0.5;
+		["Prioritize"] = Data and Data.Prioritize or false,
+		["Volume"] = Data and Data.Volume or 0.5,
 		["Roll"] = {
-			["Min"] = Data and Data.Roll and Data.Roll.Min or 5;
-			["Max"] = Data and Data.Roll and Data.Roll.Max or 75;
-		}
+			["Min"] = Data and Data.Roll and Data.Roll.Min or 5,
+			["Max"] = Data and Data.Roll and Data.Roll.Max or 75,
+		},
 	}
 
 	local Voicelines = {}
@@ -332,9 +325,9 @@ function Utilities:Voiceline(SelectedCharacter, Line, Data)
 		end
 		return
 	end
-	
+
 	-- More later
-	
+
 	return
 end
 
@@ -355,11 +348,11 @@ function Utilities:CreateWarpBubble(Player, Material, Duration, Reversed)
 	NewBubble:PivotTo(Character.PrimaryPart.CFrame)
 
 	TweenService:Create(NewBubble, TweenInfo.new(Duration or 1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-		["Size"] = Reversed and SizeBig or SizeSmall;
+		["Size"] = Reversed and SizeBig or SizeSmall,
 	}):Play()
 
 	Debris:AddItem(NewBubble, Duration or 1)
-	
+
 	return
 end
 
@@ -376,20 +369,20 @@ end]]
 
 function Utilities:TweenBar(UI, Data: {})
 	local FinalData = {
-		["Speed"] = Data.Speed or 0.25;
-		["Min"] = Data.Min or 100;
-		["Max"] = Data.Max or 100;
+		["Speed"] = Data.Speed or 0.25,
+		["Min"] = Data.Min or 100,
+		["Max"] = Data.Max or 100,
 	}
 
-	UI:TweenSize(UDim2.new(
-		1 / (FinalData.Max / math.floor(FinalData.Min + FinalData.Speed)), 0, 1, 0),
+	UI:TweenSize(
+		UDim2.new(1 / (FinalData.Max / math.floor(FinalData.Min + FinalData.Speed)), 0, 1, 0),
 		Enum.EasingDirection.In,
 		Enum.EasingStyle.Linear,
 		0.1
 	)
 end
 
-function Utilities:MergeTables(DefaultTable : {}, SelectedTable : {})
+function Utilities:MergeTables(DefaultTable: {}, SelectedTable: {})
 	local FinalTable = {}
 
 	for i, v in DefaultTable do
@@ -413,15 +406,13 @@ function Utilities:MergeTables(DefaultTable : {}, SelectedTable : {})
 	return FinalTable
 end
 
-
-
 --[[
 	Copy a table.
 	@param SelectedTable - the table to copy.
 	@param notshallow 	 - if nested tables will also be copied
 	@return the copy table.
 ]]
-function Utilities:CopyTable(SelectedTable : {}, deepcopy : boolean)
+function Utilities:CopyTable(SelectedTable: {}, deepcopy: boolean)
 	local FinalTable = {}
 
 	for i, v in SelectedTable do
@@ -444,46 +435,45 @@ function Utilities:FormatTime(TimeInSeconds: number)
 end
 
 function Utilities:TextColor(Text, Color: {})
-	local CurrentColor = Color or {255, 255, 255}
-	return ("<font color=\"rgb(%*, %*, %*)\">%*</font>"):format(CurrentColor[1], CurrentColor[2], CurrentColor[3], Text)
+	local CurrentColor = Color or { 255, 255, 255 }
+	return ('<font color="rgb(%*, %*, %*)">%*</font>'):format(CurrentColor[1], CurrentColor[2], CurrentColor[3], Text)
 end
 
-function Utilities:CheckIfOnList(ID: number, List: {}) : (boolean)
-	for i = 1, #List do 
+function Utilities:CheckIfOnList(ID: number, List: {}): boolean
+	for i = 1, #List do
 		if ID == List[i] then
 			return true
-		end 
+		end
 	end
-	return false 
+	return false
 end
 
 -- Returns A Random Item Within the Given Table
-function Utilities:Randomize(SelectedTable: {}) : (any)
+function Utilities:Randomize(SelectedTable: {}): any
 	if SelectedTable then
 		return #SelectedTable > 1 and SelectedTable[math.random(1, #SelectedTable)] or SelectedTable[1]
 	end
 end
 
 -- Returns The Next Option of the Given Table
-function Utilities:Indexed(SelectedTable, GivenIndex) : (any)
+function Utilities:Indexed(SelectedTable, GivenIndex): any
 	return SelectedTable[GivenIndex % #SelectedTable + 1]
 end
 
-
-function Utilities:Wait(Time : number, Speed : number) : (number)
+function Utilities:Wait(Time: number, Speed: number): number
 	return task.wait(Time / Speed or 1)
 end
 
-function Utilities:FormatUsername(Player) : (string)
+function Utilities:FormatUsername(Player): string
 	local DisplayName = Player.DisplayName ~= "" and Player.DisplayName or ""
 	local Username = ("%s%s"):format(DisplayName, DisplayName ~= "" and ` (@{Player.Name})` or Player.Name)
-	
+
 	return Username
 end
 
-function Utilities.Modify(Instance : Instance, Values: {[any] : any}) : Instance
+function Utilities.Modify(Instance: Instance, Values: { [any]: any }): Instance
 	-- Modifies an Instance by using a table.
-	assert(type(Values) == "table", "Values is not a table");
+	assert(type(Values) == "table", "Values is not a table")
 	for Index, Value in next, Values do
 		if type(Index) == "number" then
 			Value.Parent = Instance
@@ -494,11 +484,9 @@ function Utilities.Modify(Instance : Instance, Values: {[any] : any}) : Instance
 	return Instance :: Instance
 end
 
-function Utilities.Make(ClassType:string, Properties: {[any]: any}) : Instance
+function Utilities.Make(ClassType: string, Properties: { [any]: any }): Instance
 	-- Using a syntax hack to create a nice way to Make new items.
 	return Utilities.Modify(Instance.new(ClassType), Properties) :: Instance
 end
-
-
 
 return Utilities

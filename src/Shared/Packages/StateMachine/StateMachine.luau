@@ -80,9 +80,9 @@ end;
 	@param InitialStateName - The initial state.
 ]]
 function StateMachines.CreateStates(self : Types.StateMachine, States: {State}, InitialStateName: string): ()
-	for _, StateObject:State in States do 
+	for _, StateObject : any in States do 
 		self.States[StateObject.Name] = StateObject
-	end
+	end;
 	self._starttime   = workspace:GetServerTimeNow()
 	
 	

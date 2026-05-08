@@ -1,15 +1,16 @@
 --!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --[[
 	Module for handling player inventories.
-	Naturally this will be more ECS-like since it relies on composition... 
-	guh
 ]]
 
 
 local InventoryService = {}
 
-function InventoryService:Has()
-	
+---TODO:UNFINISHED_FUNCTION
+function InventoryService:Has(item : string) : (boolean)
+	const PLACEHOLDER_CONSTANT = false 
+	return PLACEHOLDER_CONSTANT :: (boolean);
 end;
 
 

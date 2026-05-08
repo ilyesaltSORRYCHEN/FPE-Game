@@ -43,10 +43,11 @@ local KolossosInit = {
 	["Charge"]   = function(characterClassObject : ClientKolossosObject, kolossosWorld : jecs.World, kolossosEntity : jecs.Entity)
 		--CHARGE_PACKET.send("Charge Begin")
 		local animationTracks = characterClassObject.AnimationTracks
+		local animator		  = characterClassObject.Humanoid:FindFirstChildWhichIsA("Animator") :: Animator
 		local character       = characterClassObject.Character
 		local root            = characterClassObject.HumanoidRootPart
 		local statemachine	  = characterClassObject.StateMachine
-
+		
 		local ChargeSounds	= KolossosSounds:FindFirstChild("Charge") :: {[any] : any}
 		local ChargeStartup = animationTracks.Moveset.ChargeStartup
 		local ChargeRun	    = animationTracks.Moveset.ChargeRun
@@ -93,6 +94,19 @@ local KolossosInit = {
 
 		EcsSystems.Flash(character, kolossosWorld:get(kolossosEntity, Data.Charge.Flash) :: Components.FlashComponent)
 	end;
+	["Grab"] = function(characterClassObject : ClientKolossosObject, kolossosWorld : jecs.World, kolossosEntity : jecs.Entity)
+		local grabAnimation = characterClassObject.AnimationTracks.Moveset.Grab.Grab
+		local statemachine  = characterClassObject.StateMachine
+		local root			= characterClassObject.HumanoidRootPart
+		
+		statemachine:Switch("Ability", Data.Grab.State)
+		
+		grabAnimation.Priority = Enum.AnimationPriority.Action
+		grabAnimation:Play(nil, 5, 0.4)
+		grabAnimation.Looped = false
+		AbilityUtils.DashVelocity(root, "Follow Camera", CONFIG.GRAB_SPEED, Data.Grab.State.AbilityDuration, true)
+		EcsSystems.Flash(characterClassObject.Character, kolossosWorld:get(kolossosEntity, Data.Grab.Flash) :: Components.FlashComponent)
+	end,
 };
 
 
@@ -103,7 +117,7 @@ function KolossosInit:UseAbility(characterClassObject : ClientKolossosObject, ab
 	if statemachine:IsState("Ability") then
 		return;
 	end;
-
+	
 	if KolossosInit[abilityName] then 
 		KolossosInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
 	end;
@@ -115,7 +129,14 @@ function KolossosInit:Init(characterClassObject : ClientKolossosObject, animatio
 	if RunService:IsServer() then 
 		return;
 	end;
+	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("hit"):Connect(function()
+		---TODO:SPAWN_HITBOX
+	end)
 	
+	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("step"):Connect(function()
+		SoundUtilities.PlaySound(root, KolossosSounds.Movement.Step, true, true)
+	end)
+
 	characterClassObject.Animate:SetSpeed(CONFIG.ANIMATION_SPEED)
 	characterClassObject.Animate:SetScale(20)
 	Data.construct(characterClassObject.HumanoidRootPart, animationTracks)

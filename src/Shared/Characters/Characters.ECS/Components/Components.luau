@@ -2,26 +2,22 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared            = ReplicatedStorage.Shared
-
-local jecs = require(Shared.Packages.Jecs.jecs)
+local Types				= require(Shared.Types)
 
 
 --[[
-    Module for storing all ability-related components
+    Module for storing all ability-related component types
     author: @chenerations
 ]]
 
 
-local Components = {
-		["Velocity"] = jecs.component() :: jecs.Component<VelocityComponent>;
-		["Flash"]	 = jecs.component() :: jecs.Component<FlashComponent>
-	}
+local Components = {}
 
 const COMPONENTS = Components
 
 export type ComponentName = keyof<typeof(COMPONENTS)>
 
-export type FlashComponent = {
+export type FlashComponent = (Types.SetReadOnly<{
 	SpeedIncreasePerFlash : number?;
 	WaitBetweenFlash      : number?;
 	FlashCount            : number?;
@@ -31,7 +27,9 @@ export type FlashComponent = {
 	Transparency		  : number?;
 	OutlineTransparency	  : number?;
 	Sound 				  : Sound?
-}
+}>)
+
+
 
 export type VelocityComponent = {
 	Drift    : boolean?;

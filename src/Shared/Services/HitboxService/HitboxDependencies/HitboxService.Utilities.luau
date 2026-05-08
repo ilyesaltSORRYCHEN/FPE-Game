@@ -1,3 +1,4 @@
+--!strict
 local HitboxServiceUtils = {}
 local HttpService		 = game:GetService("HttpService")
 
@@ -18,7 +19,7 @@ end;
 
 
 ---Safely fire a signal.
-function HitboxServiceUtils.Fire<Args...>(Signal : RBXScriptConnection, ...: Args...): ()
+function HitboxServiceUtils.Fire<Args...>(Signal : RBXScriptSignal, ...: Args...): ()
 	if Signal then 
 		Signal:Fire(...); 
 	end;
@@ -30,10 +31,9 @@ function HitboxServiceUtils.CreateVisualizerPart(self : Types.HitboxModuleInstan
 	VisualizerPart.CanQuery 	= false 
 	VisualizerPart.Anchored 	= true 
 	VisualizerPart.CFrame	    = HITBOX_CFRAME
-	VisualizerPart.Size 		= self.HitboxData.HitboxSize 
+	VisualizerPart.Size 		= self.HitboxData.HitboxSize :: Vector3 
 	VisualizerPart.Transparency = 0.8 
 	VisualizerPart.CanCollide   = false 
-	VisualizerPart.Material	    = Enum.Material.Neon 
 	VisualizerPart.Color 		= Color3.new(1, 0, 0)
 	VisualizerPart.Parent 		= workspace
 	 
@@ -42,7 +42,7 @@ end;
 
 
 ---Returns whether a given part is part of a living entity.
-function HitboxServiceUtils.ReturnIsLiving(Obj : BasePart?) : (Humanoid?)
+function HitboxServiceUtils.ReturnIsLiving(Obj : BasePart) : (Humanoid?)
 	
 	if Obj:IsA("Model") then 
 		return Obj:FindFirstChildWhichIsA("Humanoid") :: (Humanoid?)

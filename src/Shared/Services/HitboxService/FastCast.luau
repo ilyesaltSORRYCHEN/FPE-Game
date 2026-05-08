@@ -1,7 +1,0 @@
-local Raycaster = {}
-
-
-
-
-
-return Raycaster

@@ -2,7 +2,7 @@
 
 
 --[[
-    The data used for Kolossos[ability components, constant values, etc]
+    The data used for Kolossos[ability components, constants, etc]
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,12 +28,19 @@ local KolossosData = {
 	["Charge"] = {
 		---TODO: So, components should actually be inside their own module too because
 		---a copy is made when calling the world:set() method 
-		["Flash"]    = Components.Flash    :: jecs.Component<Components.FlashComponent>;
-		["Velocity"] = Components.Velocity :: jecs.Component<Components.VelocityComponent>;
+		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
+		["Velocity"] = WORLD:component() :: jecs.Component<Components.VelocityComponent>;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.CHARGE_PHASE1_DURATION;
 			PreserveAnimations = true
 		} :: Types.UsingAbilityState;
+	};
+	["Grab"] = {
+		["Flash"]  = WORLD:component() :: jecs.Component<Components.FlashComponent>;
+		["State"]  = {
+			AbilityDuration = CONFIG.GRAB_DURATION
+		} :: Types.UsingAbilityState;
+		["Hitbox"] = {}
 	};
 };
 
@@ -45,6 +52,7 @@ local KolossosData = {
 function KolossosData.construct(root : BasePart, animationTracks : KolossosAnimationTracks)
 	---Set the world entity components, and call the systems.
 	local Charge = KolossosData.Charge
+	local Grab   = KolossosData.Grab
 	KolossosData.Entity = KOLOSSOS_ENTITY
 	KolossosData.World  = WORLD
 	WORLD:set(KOLOSSOS_ENTITY, Charge.Flash, {
@@ -58,7 +66,14 @@ function KolossosData.construct(root : BasePart, animationTracks : KolossosAnima
 		Velocity = Vector3.new(50, 0, 50);
 		Drift    = true;
 		DriftRoughness = 15
-	} :: Components.VelocityComponent)  
+	} :: Components.VelocityComponent) 
+	
+	WORLD:set(KOLOSSOS_ENTITY, Grab.Flash, {
+		FlashCount    = 1;
+		FlashDuration = 0.6;
+		Sound		  = Sounds["KolossosSounds.Deprecated"].Danger,
+		Color 		  = CONFIG.GRAB_COLOR
+	} :: Components.FlashComponent)
 end;
 
 
@@ -91,10 +106,11 @@ end;
 
 type ComponentName     = string
 type ChargeAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale"
+type GrabAnimations			  = "Grab"
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
 type KolossosAnimationFolders = "Moveset"
 export type KolossosAbilities = "Charge" | "Grab"
-export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
+export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}, ["Grab"] : {[GrabAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 
 return KolossosData
