@@ -31,33 +31,43 @@ function ModuleLoader.Load<T>(Modules : Folder)
 		end;
 		return;
 	end;
-	
-	
-	for _, Module : Instance in Modules:GetDescendants()  do 
-		if Module:IsA("ModuleScript") then 
+
+
+	for _, Module : ModuleScript in Modules:GetDescendants()  do 
+		if Module:IsA("ModuleScript") and not Module:GetAttribute("Disabled") then
+			Debug(`Loading {Module.Parent.Name}/{Module.Name}...`, false)
 			xpcall(function()
 				local ModuleTable = require(Module)
-				if type(ModuleTable) ~= "table" then 
+				if type(ModuleTable) ~= "table" then
 					return;
 				end;
-				
+
 				for functionname, value in ModuleTable do 
 					if type(value) ~= "function" then 
 						continue;
 					end;
-					
+
 					if table.find(INIT_FUNCTIONS, functionname) then
 						ModuleTable[functionname](ModuleTable)
+						Debug(`Finished Loading {Module.Name}!`, true)
 					end;
 				end;
-				
 			end, function()
-			---	print(debug.traceback(`Module {Module.Name},  :: `))
+				Debug(`Loaded {Module.Name} with Errors`, true)
+				--print(debug.traceback(`Module {Module.Name},  :: `))
 			end)
-						
 		end;
 	end;
-	
+
+	ModuleLoader.Loaded = true
 end;
 
-return ModuleLoader;
+function Debug(Message : string, Important : boolean)
+	if Important then
+		print(Message)
+	else
+		warn(Message)
+	end
+end
+
+return ModuleLoader

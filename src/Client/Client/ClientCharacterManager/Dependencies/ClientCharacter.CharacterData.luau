@@ -3,17 +3,30 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 
 local Types				= require(ReplicatedStorage.Shared.Types)
 
-local Characters		= ReplicatedStorage.Shared.Characters
-local Exes				= Characters.Executioner
+local Characters		= ReplicatedStorage.Shared.Characters :: Folder
 type ExecutionerData = {
 	States : {[any] : Types.State};
 	
 };
 
 
+local CurrentCharacters = {}
 
-return {
-	--[[
+
+for Type, IsEXE in pairs({["Survivor"] = false, ["Executioner"] = true}) do
+	CurrentCharacters[Type] = {}
+	for _, Character : Folder in pairs(Characters[Type]:GetChildren()) do
+		if Character:IsA("Folder") and not Character:GetAttribute("Ignore") then
+			CurrentCharacters[Type][Character.Name] = require(Character[`{Character.Name}.Init`]) :: ExecutionerData
+		end
+	end
+end
+
+return CurrentCharacters
+	
+	
+--[[{
+	
 		TODO:
 		Maybe we can do
 		function CharacterData.SetUpData(CHARACTER_LIST)
@@ -25,8 +38,10 @@ return {
 			end;
 		end;
 		
-	]]
+	
 	["Executioner"] = {
 		["Kolossos"] = require(Exes.Kolossos["Kolossos.Init"])
 	};
-}
+	
+	
+}]]

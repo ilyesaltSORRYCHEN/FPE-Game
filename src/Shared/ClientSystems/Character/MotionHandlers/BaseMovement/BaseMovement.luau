@@ -97,18 +97,19 @@ function MovementHandler.SprintHandler(
 	local Cam 		: Camera?		= workspace.CurrentCamera 					   :: Camera?
 	local SprintInputInfo               = {IsSprinting = false}
 	local MovementStats = Data.Stats
-
-
-	if FootstepSounds then
-		MovementHandler.FootstepSounds(Animations.Run, FootstepSounds, Root, "Step", Animations)
-		MovementHandler.FootstepSounds(Animations.Run, FootstepSounds, Root, "step", Animations)
-	end;
+	
+	
+	for _, Step : "Step" | "step" in {"Step", "step"} do
+		MovementHandler.FootstepSounds(Animations.Run, FootstepSounds, Root, Step, Animations)
+	end
 	
 	
 	--Guard clause
 	if not MovementStats or not MovementStats.Speed then 
 		return;
 	end;
+	
+	
 	
 	table.insert(Connections, RunService.RenderStepped:Connect(function()
 		local Speed 		 : number  = Hum.MoveDirection.Magnitude
@@ -117,9 +118,9 @@ function MovementHandler.SprintHandler(
 		local Run = Animations.Run
 		
 		if Speed > 0.5  and not Run.IsPlaying and StateMachine:IsState("Idle") and IsHoldingShift and Hum.FloorMaterial ~= Enum.Material.Air  then 
-			Run:Play(nil, nil, 0.45)
-			Hum.WalkSpeed = MovementStats.SprintSpeed			
-		elseif StopSprintConditions  and Hum.FloorMaterial ~= Enum.Material.Air then
+			Run:Play(nil, nil, MovementStats.AnimationSpeed or 1)
+			Hum.WalkSpeed = MovementStats.SprintSpeed
+		elseif StopSprintConditions and Hum.FloorMaterial ~= Enum.Material.Air then
 			Hum.WalkSpeed = MovementStats.Speed :: number
 			Run:Stop()
 		elseif Hum.FloorMaterial == Enum.Material.Air then 

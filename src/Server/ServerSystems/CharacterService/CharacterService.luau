@@ -48,12 +48,12 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		return nil;
 	end;
 	
-	local Data : ServerTypes.DefaultCharacterData = Characters[CharacterName]
+	local Data : ServerTypes.DefaultCharacterData = Characters[CharacterName] -- should be the actual survivor/executor object similar to the client. It must include an :init function
 	if not Data then
 		return nil;
 	end;
 	
-	
+	--Data:Init
 	---Now, lets link the characters
 	local NewCharacter = CharacterCreator.SetCharacter(Player, Data)
 
@@ -80,6 +80,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		Player 	  	  = Player;
 		Character 	  = Player.Character :: Model;
 		CharacterName = CharacterName;
+		Pet			  = if Data.Skins.Default.PetModel then Data.Skins.Default.PetModel:Clone() else nil;
 		---Character's type - "Executioner" or "Survivor"
 		Type		  = Data.Type;
 		---The health of the character, this DOES update whenever damage is taken
@@ -150,6 +151,7 @@ type RuntimeCharacterObject = {
 	Player 	  : Player;
 	Character : Model;
 	CharacterName : Types.CharacterName;
+	Pet			  : Model?;
 	Type 	 	  : Types.ChararacterType;
 	Health 		  : number;
 	---PRIVATE: 

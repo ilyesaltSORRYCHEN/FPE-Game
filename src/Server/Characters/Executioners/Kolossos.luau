@@ -11,7 +11,8 @@ local KolossosServerData : ServerTypes.DefaultCharacterData = {
 	Skins 	  = {
 		Default = {
 			Model = KolossosFolder.Models:FindFirstChildWhichIsA("Model");
-			Sounds= KolossosFolder.Sounds
+			--Sounds= KolossosFolder.Sounds
+			PetModel = nil
 		}
 		
 	}

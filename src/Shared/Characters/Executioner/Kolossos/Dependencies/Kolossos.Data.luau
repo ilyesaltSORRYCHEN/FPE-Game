@@ -16,7 +16,7 @@ local Types		   = require(Shared.Types)
 local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["Kolossos.Config"])
 
-local Sounds			= script.Parent.Parent.Sounds
+--local Sounds			= script.Parent.Parent.Sounds
 
 
 const WORLD             = jecs.world()
@@ -50,7 +50,7 @@ function KolossosData.construct(root : BasePart, animationTracks : KolossosAnima
 	WORLD:set(KOLOSSOS_ENTITY, Charge.Flash, {
 		FlashCount = 4;
 		WaitBetweenFlash = 0.5;
-		Sound			 = Sounds["Charge Warn"];
+		Sound			 = script.Parent.Parent.Sounds.Charge.Pulsation;
 		SpeedIncreasePerFlash = 0.15;
 	} :: Components.FlashComponent)
 

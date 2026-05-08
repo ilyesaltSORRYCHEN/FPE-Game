@@ -9,7 +9,7 @@ export type DefaultCharacterData = {
 		Default : SkinPack
 	};
 	---Type as in - Survivor or Executioner.
-	Type  	  : Types.ChararacterType;
+	Type  	  : Types.CharacterType;
 	---The max hp a character can have, can be used for validation.
 	MaxHealth : number;
 	---Humanoid properties
@@ -18,9 +18,10 @@ export type DefaultCharacterData = {
 };
 
 export type SkinPack = {
-	Model 	   : Model;
-	Animations : Folder;
-	Sounds 	   : Folder
+	Model 	   	: Model;
+	Animations 	: Folder;
+	Sounds 	   	: Folder;
+	PetModel	: Model?
 };
 
 

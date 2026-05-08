@@ -11,10 +11,10 @@ local ObstacleService = {}
 
 
 --Construct a new spring object.
-local function _constructspringobject(Spring : UnionOperation) : (SpringObject)
+local function _constructspringobject(Spring : Model) : (SpringObject)
 	return setmetatable({
-		spring  = Spring;
-		enabled = true
+		spring  = Spring.Cylinder;
+		enabled = true;
 	}, {__index = Spring}) :: (SpringObject); 
 end;
 
@@ -29,27 +29,28 @@ function ObstacleService:Init(Hum : Humanoid)
 	local params = RaycastParams.new() params.FilterType = Enum.RaycastFilterType.Include params.FilterDescendantsInstances = {Hum.Parent :: Model}
 	
 	
-	workspace.DescendantAdded:Connect(function(spring : any)
-		if spring.Name ~= "Pad" or not spring:IsA("BasePart") then
+	--workspace.DescendantAdded:Connect(function(spring : any)
+	for _, NewSpringPad in workspace.Map.Game.Springs:GetChildren() do
+		if NewSpringPad.Name ~= "SpringPad" or not NewSpringPad:IsA("BasePart") then
 			return;
 		end;
 		
-		local SpringObject : SpringObject = _constructspringobject(spring :: UnionOperation)
+		local SpringObject : SpringObject = _constructspringobject(NewSpringPad :: Model)
 
 		table.insert(Connections, RunService.RenderStepped:Connect(function()
 			if not SpringObject.enabled then 
 				return;
 			end;
 			
-			local ray : RaycastResult? = workspace:Raycast(spring.Position, Vector3.new(0, 5, 0), params)
+			local ray : RaycastResult? = workspace:Raycast(NewSpringPad.Position, Vector3.new(0, 5, 0), params)
 			if ray then 
 				
 				--Flash the spring and play the sound.
-				Utilities:Flash((spring :: any) 		:: Model, CONFIG.SPRING_FADE_OBJECT)
-				SoundUtils.PlaySound(spring :: BasePart, ReplicatedStorage.Shared.Sounds.SFX.Spring, true)
+				Utilities:Flash((NewSpringPad :: any) 		:: Model, CONFIG.SPRING_FADE_OBJECT)
+				SoundUtils.PlaySound(NewSpringPad :: BasePart, ReplicatedStorage.Shared.Assets.Sounds.SFX.Spring, true)
 
 				--Force the humanoid to jump
-				Hum.JumpPower = spring:GetAttribute("SpringStrength") or 140
+				Hum.JumpPower = NewSpringPad:GetAttribute("SpringStrength") or 140
 				Hum:ChangeState(Enum.HumanoidStateType.Jumping)
 
 				--Disable the spring, and then re-enable it 2 seconds later.
@@ -63,15 +64,14 @@ function ObstacleService:Init(Hum : Humanoid)
 				end)
 			end;
 		end))
-
-
-	end)
+		print(NewSpringPad)
+	end--)
 end;
 
 type SpringObject = setmetatable<{
 	enabled : boolean,
-	spring  : UnionOperation
-}, {__index : UnionOperation}>
+	spring  : Model
+}, {__index : Model}>
 
 return ObstacleService
 

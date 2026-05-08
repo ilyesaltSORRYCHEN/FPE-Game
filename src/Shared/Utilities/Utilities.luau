@@ -283,58 +283,11 @@ function Utilities:Flash(SelectedCharacter : Model, Data : any?)
 	end)
 end
 
-function Utilities:ValueFactor(Player, Instruction: string, Value, Name, DelayTime, DelayCanTween)
-	local Character = Player and (Player:IsA("Model") and Player or Player.Character)
-	local Factor = Character and Character.Factors:FindFirstChild(Instruction)
-	local FactorName = Factor and Factor:FindFirstChild(tostring(Instruction))
-	local NewFactor = Instance.new("NumberValue")
-	NewFactor.Value = Value or 1
-	NewFactor.Name = Name or ("%*Factor"):format(Instruction)
-	NewFactor.Parent = Factor
-
-	if DelayTime then
-		if DelayCanTween then
-			task.delay(DelayTime - 0.3, function()
-				TweenService:Create(NewFactor, TweenInfo.new(0.3), {
-					["Value"] = 1;
-				}):Play()
-			end)
-		end
-
-		task.delay(DelayTime, function()
-			NewFactor:Destroy()
-		end)
-	end
-
-	if FactorName then
-		FactorName:Destroy()
-	end
-
-	return NewFactor
-end
-
-function Utilities:CreateFactor(Player, Instruction, Value, Name, DelayTime, DelayCanTween)
-	local FinalFactor
-
-	if Instruction == "Speed" then
-		FinalFactor = Utilities:ValueFactor(Player, Instruction, Value, Name, DelayTime, DelayCanTween)
-	elseif Instruction == "FieldOfView" then
-		FinalFactor = Utilities:ValueFactor(Player, Instruction, Value, Name, DelayTime, DelayCanTween)
-	elseif Instruction == "Health" then
-		FinalFactor = Utilities:ValueFactor(Player, Instruction, Value, Name, DelayTime, DelayCanTween)
-	else
-		warn(debug.traceback(`"{Instruction}" is not a valid Factor that can be created.`))
-		return
-	end
-
-	return FinalFactor
-end
-
 function Utilities:VFX(SelectedObject, V1)
 	for _, VFX: ParticleEmitter in SelectedObject:GetChildren() do
 		if VFX:IsA("ParticleEmitter") then
-			if Utilities:Typeof(V1, "boolean") then
-				VFX.Enabled = V1
+			if typeof(V1) == "boolean" then
+				VFX.Enabled = V1 or true
 			else
 				VFX:Emit(V1 or 1)
 			end
@@ -421,78 +374,6 @@ end
 	return NewMeterBar
 end]]
 
-function Utilities:Weld(SelectedCharacter: Player, CarriedCharacter, Weld, Data)
-	local Character = SelectedCharacter:IsA("Model") and SelectedCharacter or SelectedCharacter.Character
-
-	local CarriedPlayer = Players:GetPlayerFromCharacter(CarriedCharacter)
-
-	local FinalData
-
-	if Weld then
-		FinalData = {
-			["Part0"] = Data.Part0 or CarriedCharacter.HumanoidRootPart;
-			["Part1"] = Data.Part1 or Character.UpperTorso or Character.Torso;
-
-			["WeldArea"] = Data.WeldArea or CFrame.new(0, 0.2, -2);
-			["Duration"] = Data.Duration or nil;
-		}
-	end
-
-	local function StopWelding()
-		if Character and CarriedCharacter and CarriedCharacter:GetAttribute("Carried") and CarriedCharacter.PrimaryPart:FindFirstChild("WeldWeld") then
-			Character:SetAttribute("Welding", nil)
-			CarriedCharacter:SetAttribute("Carried", nil)
-			CarriedCharacter.PrimaryPart:SetNetworkOwner(CarriedPlayer)
-
-			if CarriedPlayer then
-				CarriedPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.UserChoice
-			end
-
-			for _, Descendant: BasePart in pairs(CarriedCharacter:GetDescendants()) do
-				if Descendant:IsA("BasePart") or Descendant:IsA("MeshPart") or Descendant:IsA("UnionOperation") and Descendant:GetAttribute("BaseMassless") then
-					Descendant.Massless = Descendant:GetAttribute("BaseMassless")
-					Descendant:SetAttribute("BaseMassless", nil)
-				end
-			end
-
-			CarriedCharacter.PrimaryPart.WeldWeld:Destroy()
-		end
-	end
-	if Weld then
-		Character:SetAttribute("Welding", true)
-		CarriedCharacter:SetAttribute("Carried", true)
-
-		CarriedCharacter.PrimaryPart.Anchored = false
-
-		if CarriedPlayer then
-			CarriedPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
-		end
-
-		CarriedCharacter.PrimaryPart:SetNetworkOwner(SelectedCharacter)
-		CarriedCharacter.Humanoid.PlatformStand = true
-
-		local NewWeld = Instance.new("Weld")
-		NewWeld.Name = "WeldWeld"
-		NewWeld.Part0 = FinalData.Part0
-		NewWeld.Part1 = FinalData.Part1
-		NewWeld.C0 = FinalData.WeldArea
-		NewWeld.Parent = CarriedCharacter.HumanoidRootPart
-
-		for _, Descendant: BasePart in pairs(CarriedCharacter:GetDescendants()) do
-			if Descendant:IsA("BasePart") or Descendant:IsA("MeshPart") or Descendant:IsA("UnionOperation") then
-				Descendant:SetAttribute("BaseMassless", Descendant.Massless or false)
-				Descendant.Massless = true
-			end
-		end
-
-		if FinalData.Duration then
-			task.delay(FinalData.Duration, StopWelding)
-		end
-	else
-		StopWelding()
-	end
-end
-
 function Utilities:TweenBar(UI, Data: {})
 	local FinalData = {
 		["Speed"] = Data.Speed or 0.25;
@@ -507,48 +388,6 @@ function Utilities:TweenBar(UI, Data: {})
 		0.1
 	)
 end
-
---[[function Utilities:ButtonEffect(Button)
-	local Info = TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-
-	local originalSize = Button.Size
-	local hoverSize = UDim2.new(originalSize.X.Scale * 1.05, originalSize.X.Offset * 1.05, originalSize.Y.Scale * 1.05, originalSize.Y.Offset * 1.05)
-	local clickSize = UDim2.new(originalSize.X.Scale * 0.95, originalSize.X.Offset * 0.95, originalSize.Y.Scale * 0.95, originalSize.Y.Offset * 0.95)
-
-	local normalTween = TweenService:Create(Button, Info, {Size = originalSize})
-	local hoverTween = TweenService:Create(Button, Info, {Size = hoverSize})
-	local clickTween = TweenService:Create(Button, Info, {Size = clickSize})
-
-	local hovering = false
-
-	Button.MouseEnter:Connect(function()
-		hovering = true
-		hoverTween:Play()
-		Sounds.SFX.Select:Play()
-	end)
-
-	Button.MouseLeave:Connect(function()
-		hovering = false
-		normalTween:Play()
-	end)
-
-	Button.MouseButton1Click:Connect(function()
-		Utilities:ButtonClickCircle(Button)
-	end)
-
-	Button.MouseButton1Down:Connect(function()
-		clickTween:Play()
-		Sounds.SFX.Click:Play()
-	end)
-
-	Button.MouseButton1Up:Connect(function()
-		if hovering then
-			hoverTween:Play()
-		else
-			normalTween:Play()
-		end
-	end)
-end]]
 
 function Utilities:MergeTables(DefaultTable : {}, SelectedTable : {})
 	local FinalTable = {}
@@ -609,7 +448,7 @@ function Utilities:TextColor(Text, Color: {})
 	return ("<font color=\"rgb(%*, %*, %*)\">%*</font>"):format(CurrentColor[1], CurrentColor[2], CurrentColor[3], Text)
 end
 
-function Utilities:CheckIfOnList(ID: number, List: {}) 
+function Utilities:CheckIfOnList(ID: number, List: {}) : (boolean)
 	for i = 1, #List do 
 		if ID == List[i] then
 			return true
@@ -618,32 +457,31 @@ function Utilities:CheckIfOnList(ID: number, List: {})
 	return false 
 end
 
-function Utilities:Randomize(SelectedTable: {})
-	-- Returns A Random Item Within the Given Table
-
+-- Returns A Random Item Within the Given Table
+function Utilities:Randomize(SelectedTable: {}) : (any)
 	if SelectedTable then
 		return #SelectedTable > 1 and SelectedTable[math.random(1, #SelectedTable)] or SelectedTable[1]
 	end
 end
 
-
-function Utilities:Indexed(SelectedTable, GivenIndex)
-	-- Returns The Next Option of the Given Table
+-- Returns The Next Option of the Given Table
+function Utilities:Indexed(SelectedTable, GivenIndex) : (any)
 	return SelectedTable[GivenIndex % #SelectedTable + 1]
 end
+
 
 function Utilities:Wait(Time : number, Speed : number) : (number)
 	return task.wait(Time / Speed or 1)
 end
 
-function Utilities:FormatUsername(Player)
+function Utilities:FormatUsername(Player) : (string)
 	local DisplayName = Player.DisplayName ~= "" and Player.DisplayName or ""
 	local Username = ("%s%s"):format(DisplayName, DisplayName ~= "" and ` (@{Player.Name})` or Player.Name)
 	
 	return Username
 end
 
-function Utilities.Modify(Instance:Instance, Values: {[any] : any}) : Instance
+function Utilities.Modify(Instance : Instance, Values: {[any] : any}) : Instance
 	-- Modifies an Instance by using a table.
 	assert(type(Values) == "table", "Values is not a table");
 	for Index, Value in next, Values do

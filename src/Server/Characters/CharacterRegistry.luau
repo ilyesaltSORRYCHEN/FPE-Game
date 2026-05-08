@@ -1,12 +1,15 @@
 local Types		= require(game.ReplicatedStorage.Shared.Types)
 local Exes 		= script.Parent.Executioners
-local Survivors = script.Parent.Survivors
+--local Survivors = script.Parent.Survivors
 
+local Characters = {} :: {[Types.CharacterName] : DefaultCharacterData}
 
-local Characters = {
-	["Kolossos"] = require(Exes.Kolossos)
-
-} :: {[Types.CharacterName] : DefaultCharacterData}
+for Type, IsEXE in pairs({["Survivors"] = false, ["Executioners"] = true}) do
+	for _, Character in pairs(script.Parent[Type]:GetChildren()) do
+		if not Character:IsA("ModuleScript") then continue end
+		Characters[Character.Name] = require(Character) :: DefaultCharacterData
+	end
+end
 
 type DefaultCharacterData = {
 	---Ok, skin packs are just a table holding references
@@ -28,7 +31,8 @@ type DefaultCharacterData = {
 type SkinPack = {
 	Model 	   : Model;
 	Animations : Folder;
-	Sounds 	   : Folder
+	Sounds 	   : Folder;
+	PetModel   : Model?
 };
 
 return Characters

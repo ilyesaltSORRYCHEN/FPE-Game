@@ -10,13 +10,14 @@ return {
 		
 	};
 	STAFF = {
-	["SuperSonicJoshua"] = "Owner";
+	--["supersonicjoshua"] = "Owner";
 	["Supr_Str"] 	   = "Head Developer";
 	["PsychWardElite"] = "Head Developer";
 	["Iuvantes"] 	   = "Head Developer";
 	["IruazHack"]	   = "Head Developer";
-	["Awsum"]		   = "Coder";
-	
+	["awsomegamer289"]		  	= "Coder";
+	["supersonicjoshua"] 		= "Coder";
+	["Amer_gamerX"] 			= "Coder";
 	};
 	
 	

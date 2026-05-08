@@ -1,26 +1,30 @@
 --!strict
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
-local CooldownService = require(ReplicatedStorage.Shared.Services.CooldownService.CooldownService)
 
-local Signal 		  = require(ReplicatedStorage.Shared.Packages.Signal)
+local Shared = ReplicatedStorage.Shared
+
+local BetterAnimate   = require(Shared.ClientSystems.Character.MotionHandlers.BetterAnimate.BetterAnimate)
+local CooldownService = require(Shared.Services.CooldownService.CooldownService)
+local Signal 		  = require(Shared.Packages.Signal)
 
 type DefaultAnims		   = "Walk" | "Run" | "Idle"
 
 type ConnectionDictionairy = {[string] : RBXScriptConnection}
 
-export type ChararacterType = "Executioner" | "Survivor"
+export type CharacterType = "Executioner" | "Survivor"
 
 export type Signal = Signal.Signal<any>
 
 export type AbilityComponent = "Velocity"
 
 export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
-	Camera	  		 : Camera,
-	Character 		 : Model,
-	Humanoid		 : Humanoid,
-	HumanoidRootPart : BasePart,
-	StateMachine     : StateMachine<Statenames, Stateobjects>,
-	AnimationTracks  : AnimationTracks,
+	Camera	  		 : Camera;
+	Character 		 : Model;
+	Humanoid		 : Humanoid;
+	HumanoidRootPart : BasePart;
+	StateMachine     : StateMachine<Statenames, Stateobjects>;
+	AnimationTracks  : AnimationTracks;
+	Animate	 		 : BetterAnimate.BetterAnimationInstance;
 };
 
 
@@ -44,7 +48,7 @@ export type LivingEntity = {
 
 export type EffectName	   = "Heal" | "Burn" | "Bleed" | "Madness"
 export type MapName 	   = "Prototype" | "Test"
-export type CharacterName  = "2011x" | "Kolossos" | "Sonic" | "MetalSonic" | "Eggman" | "Amy" | "Tails" | "Knuckles" | "Blaze" | "Silver" 
+export type CharacterName  = "2011x" | "Kolossos" | "Sonic" | "MetalSonic" | "Eggman" | "Amy" | "Tails" | "Knuckles" | "Blaze" | "Silver" | "Cream"
 
 export type StunObject = {
 	StunDuration : number,
@@ -62,7 +66,7 @@ export type CooldownObject = CooldownService.CooldownObject
 export type ActorInfo = {
 	OnSwitchSound : Sound;
 	Name : CharacterName;
-	Type : ChararacterType;
+	Type : CharacterType;
 }
 
 export type Actor<T = string, StateNames = string> = {

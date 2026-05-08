@@ -33,8 +33,11 @@ local Types		     = require("../ClientCharacterManager/ClientCharacterTypes")
 local CharacterData  = require(script.Parent.Dependencies["ClientCharacter.CharacterData"]) :: {[Types.CharacterType] : {[Types.CharacterName] : any}}
 local JanitorModule  = require(Packages.Janitor) 
 local Statemachine   = require(Packages.StateMachine.StateMachine)
+
 local SharedTypes	 = require(Shared.Types)
+local Utilities 	 = require(Shared.Utilities.Utilities)
 local SoundUtilities = require(Shared.Utilities.SoundUtilities)
+
 local BetterAnimate  = require(MotionHandlers.BetterAnimate.BetterAnimate)
 local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
 local KeybindHandler  = require(script.Parent.Parent.KeybindHandler.KeybindHandler)
@@ -118,6 +121,10 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	local ActorFolder : Folder = ActorTypeFolder:FindFirstChild(NextActor.Name) :: Folder
 	local Animations  : Folder = ActorFolder:FindFirstChild("Animations") :: Folder
 	local Sounds	  : Folder = ActorFolder:FindFirstChild("Sounds") 	  :: Folder
+	
+	local ActorDependencies : Folder = ActorFolder:FindFirstChild("Dependencies") :: Folder
+	
+	local ActorConfig : {} = require(ActorDependencies:FindFirstChild(`{NextActor.Name}.Config`))
 
 	---Creating objects & loading animations/modules
 	local ActorInit			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
@@ -131,6 +138,8 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	else 
 		Statemachine:CreateStates(DEFAULT_STATES.RefreshStates(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Char :: Model, MovementTracks :: {[any] : any}) :: any, INITIAL_STATE)
 	end;
+	
+	
 	Janitor:Add(RunService.RenderStepped:Connect(function()
 		Statemachine:Update() 
 	end))
@@ -144,6 +153,7 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 
 	---inputs for abilities.
 	local InputTrackObjects : {KeybindHandler.InputHandlerObject<>} = {}
+	
 	for _, AbilityName : string in ActorInit:GetAbilities() do 
 		table.insert(InputTrackObjects, {Value = AbilityName, OnTriggered = OnKeybindPressed} :: KeybindHandler.InputHandlerObject<>)
 	end;
@@ -164,16 +174,27 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 	end;
 
 	---Now lets initialize the animations
-	BetterAnimate.new(Char, MovementTracks :: any)
-
-	ActorInit:Init(Root, Tracks)
+	local BetterAnimate = BetterAnimate.new(Char, MovementTracks :: any)
+	MainCharacterClass.Animate = BetterAnimate
+	
+	
+	local ActorConnections = ActorInit:Init(MainCharacterClass, Tracks)
 	Tracks.Movement.Walk.Priority = Enum.AnimationPriority.Movement
 	Tracks.Movement.Idle.Priority = Enum.AnimationPriority.Idle
 
 	
 	
 	local MovementSounds = Sounds:FindFirstChild("Movement") :: any
-	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Char, {Run = MovementTracks.Run :: AnimationTrack}, MovementSounds.Step, {Stats = {Speed = Humanoid.WalkSpeed, SprintSpeed = 50}})
+	
+	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Char, {
+		Run = MovementTracks.Run :: AnimationTrack}, MovementSounds.Step, {
+		Stats = {
+			Speed = ActorConfig.BASE_SPEED or Humanoid.WalkSpeed;
+			SprintSpeed = ActorConfig.SPRINT_SPEED or 50;
+			AnimationSpeed = type(ActorConfig.ANIMATION_SPEED) == "table" and ActorConfig.ANIMATION_SPEED.RUN or ActorConfig.ANIMATION_SPEED or 1;
+		}
+	})
+	
 	Tracks.Movement.Walk:GetMarkerReachedSignal("step"):Connect(function()
 		if not MovementTracks.Run.IsPlaying and not Statemachine:IsState("Ability") then
 			SoundUtilities.PlaySound(Root, MovementSounds.Step, true)
@@ -182,18 +203,20 @@ function MainCharacterClass.new(Player : Player, NextActor : Types.ActorInfo) : 
 
 
 	--[[Tracks.Movement.Idle:GetMarkerReachedSignal("step"):Connect(function()
-		SoundUtilities.PlaySound(Root, Sounds.Movement.IdleTap, true)
-	end)
+		SoundUtilities.PlaySound(Root, MovementSounds.IdleTap, true)
+	end)]]
 	
 	Humanoid.Jumping:Connect(function()
-		SoundUtilities.PlaySound(Root, Sounds.Movement.Jump, true)
-	end)]]
-
-	---TODO:TBR_THIS_IS_ONLY_FOR_KOLOSSOS
-	BetterAnimate:SetSpeed(0.5)
-	BetterAnimate:SetScale(20)
+		SoundUtilities.PlaySound(Root, MovementSounds.Jump, true)
+	end)
+	
 	local _characterEvents = (Janitor:Add(MainCharacterClass:SetupCharConnections(CharacterName, NextActor.Type))) 
-
+	
+	Player.CharacterRemoving:Connect(function()
+		Utilities.DisconnectConnections(ActorConnections)
+		return
+	end)
+	
 	return (self) :: (CharacterClassObject);
 end;
 

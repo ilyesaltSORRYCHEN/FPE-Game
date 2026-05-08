@@ -43,7 +43,7 @@ local BetterAnimateClass = {
 	
 	---PUBLIC:
 	---Constants
-	DEFAULT_FADE_TIME   = .2 :: number;
+	DEFAULT_FADE_TIME   = 0.2 :: number;
 	MAIN_JANITOR		= JanitorLite.new();
 	
 	---Character instances
@@ -60,6 +60,12 @@ local BetterAnimateClass = {
 	
 	---The default animation speed.
 	DefaultAnimationSpeed 		  = 1.0;
+	
+	IdleSpeed = 1.0;
+	WalkSpeed = 1.0;
+	RunSpeed  = 1.0;
+	JumpSpeed = 1.0;
+	FallSpeed = 1.0;
 	
 	---why do we add the decimals..? ints aren't even a luau primitive 
 	
@@ -134,9 +140,9 @@ function BetterAnimateClass.new(character : Model, animationData : {[DefaultAnim
 		if newState == Enum.HumanoidStateType.Landed then
 			task.delay(0.2, function()
 				if Humanoid.MoveDirection.Magnitude > 0.1 then
-					self:_play(AnimationTracks.Walk, 0.2)
+					self:_play(AnimationTracks.Walk, 0.2, self.WalkSpeed)
 				else
-					self:_play(AnimationTracks.Idle, 0.2)
+					self:_play(AnimationTracks.Idle, 0.2, self.IdleSpeed)
 				end
 			end)
 		end
@@ -181,8 +187,21 @@ end;
 	Sets the default animation speed.
 	@param newSpeed number
 ]]
-function BetterAnimateClass:SetSpeed(newSpeed : number) : ()
-	self.DefaultAnimationSpeed = if ((type(newSpeed) == 'number') :: boolean and (newSpeed >= 0) :: boolean) then newSpeed else (self.DefaultAnimationSpeed :: number)
+function BetterAnimateClass:SetSpeed(newSpeed : {} | number) : ()
+	
+	if (type(newSpeed) == 'number') :: boolean and (newSpeed >= 0) :: boolean then
+		self.DefaultAnimationSpeed = newSpeed
+	elseif (type(newSpeed) == 'table') :: boolean then
+		for _, Animation : DefaultAnims in {"Idle", "Walk", "Run", "Jump", "Fall"} do 
+			local FormattedName = string.upper(Animation)
+			if newSpeed[FormattedName] then
+				self[`{Animation}Speed`] = newSpeed[FormattedName]
+			end
+		end
+	else
+		self.DefaultAnimationSpeed = (self.DefaultAnimationSpeed :: number)
+	end
+	
 end;
 
 --[[
@@ -202,7 +221,7 @@ end;
 	@param newAnimationTrack AnimationTrack
 	@param fadeTime number
 ]]
-function BetterAnimateClass._play(self : BetterAnimationInstance, newAnimationTrack: AnimationTrack, fadeTime: number?)
+function BetterAnimateClass._play(self : BetterAnimationInstance, newAnimationTrack: AnimationTrack, fadeTime: number?, speed : number | nil)
 	if not newAnimationTrack or newAnimationTrack.IsPlaying then 
 		return;
 	end;
@@ -215,7 +234,8 @@ function BetterAnimateClass._play(self : BetterAnimationInstance, newAnimationTr
 	end;
 	
 	self._currentanimationtrack = newAnimationTrack 
-	self._currentanimationtrack:Play(fadeTime, nil, BetterAnimateClass.DefaultAnimationSpeed)
+	self._currentanimationtrack:Play(fadeTime, nil, speed)
+	print(self)
 end;
 
 --[[
@@ -228,7 +248,7 @@ end;
 function BetterAnimateClass._onFreeFalling(self : BetterAnimationInstance, active: boolean)
 	task.delay(0.2, function()
 		if active then
-			self:_play(self.AnimationTracks.Fall, 0.2)
+			self:_play(self.AnimationTracks.Fall, 0.2, self.FallSpeed)
 		end;
 	end)
 end;
@@ -244,10 +264,10 @@ function BetterAnimateClass._onWalk(self : BetterAnimationInstance, speed: numbe
 	speed = math.round(speed)
 
 	if speed >= speedThreshold then
-		self:_play(self.AnimationTracks.Walk, 0.2)
+		self:_play(self.AnimationTracks.Walk, 0.2, self.WalkSpeed)
 		self.AnimationTracks.Walk:AdjustSpeed(speed / scale)
 	else
-		self:_play(self.AnimationTracks.Idle, 0.2)
+		self:_play(self.AnimationTracks.Idle, 0.2, self.IdleSpeed)
 	end;
 end;
 
@@ -256,7 +276,7 @@ end;
 	@param self BetterAnimationInstance
 ]]
 function BetterAnimateClass._onJump(self : BetterAnimationInstance)
-	self:_play(self.AnimationTracks.Jump, 0.2)
+	self:_play(self.AnimationTracks.Jump, 0.2, self.JumpSpeed)
 end;
 
 
@@ -268,29 +288,32 @@ end;
 	@return Returns the animation tracks.
 ]]
 function BetterAnimateClass.LoadAnimations(Animator : Animator, Animations : Folder) : (AnimationTracks<DefaultAnims>)
-	local AnimationTracks = {}
+	if Animator and Animations then
+		local AnimationTracks = {}
+		
+		for _, Animation : Animation in Animations:GetChildren() do 
 
-	for _, Animation : Animation in Animations:GetChildren() do 
-
-		if Animation:IsA("Folder") then 
-			AnimationTracks[Animation.Name] = {}
-			for _, Anim in Animation:GetChildren() do 
-				AnimationTracks[Animation.Name][Anim.Name] = Animator:LoadAnimation(Anim :: any)
+			if Animation:IsA("Folder") then 
+				AnimationTracks[Animation.Name] = {}
+				for _, Anim in Animation:GetChildren() do
+					if Anim:IsA("Animation") then
+						AnimationTracks[Animation.Name][Anim.Name] = Animator:LoadAnimation(Anim :: any)
+					end
+				end
+				continue
 			end
-			continue
-		end
 
-		if not Animation:IsA("Animation") or Animation.AnimationId == "" then 
-			continue ;
+			if not Animation:IsA("Animation") or Animation.AnimationId == "" then 
+				continue;
+			end;
+			
+			local LoadAnimation = Animator:LoadAnimation(Animation)
+			AnimationTracks[Animation.Name] = LoadAnimation :: any
 		end;
-		local LoadAnimation = Animator:LoadAnimation(Animation)
-		AnimationTracks[Animation.Name] = LoadAnimation :: any
-	end;
-
-	return AnimationTracks :: (AnimationTracks<DefaultAnims>);
+		
+		return AnimationTracks :: (AnimationTracks<DefaultAnims>);
+	end
 end;
-
-
 
 export type DefaultAnims = "Idle" | "Fall" | "Jump" | "Walk" | "Run"
 
@@ -299,7 +322,7 @@ export type AnimationTracks<T = string, Movement = DefaultAnims> = {
 	Movement : {[Movement] : AnimationTrack}
 };
 
-type BetterAnimationInstance = (setmetatable<{}, {
+export type BetterAnimationInstance = (setmetatable<{}, {
 	__index : BetterAnimationModule
 }>);
 
