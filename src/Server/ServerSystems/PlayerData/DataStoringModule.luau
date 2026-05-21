@@ -1,8 +1,5 @@
 --!strict
 
-
-
-
 local Players			  = game:GetService("Players")
 local RunService 		  = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -15,13 +12,7 @@ local PlayerDataTemplate = require(script.Parent.PlayerDataTemplate)
 local ProfileStore 		 = require(ServerPackages.ProfileStore.ProfileStore)
 
 const DATA_STORE_KEY = if RunService:IsStudio() then "TempForStudio" else "ActualGameKey"
-const DEFAULT_PLAYER_DATA = {
-	ExeChance = 0,
-	Rings 	  = 0,
-	Milestone_Level = 0
-} :: PlayerDataTemplate.PlayerDataInterface<number>;
-
-
+const DEFAULT_PLAYER_DATA = PlayerDataTemplate :: PlayerDataTemplate.PlayerDataInterface<number>
 
 local PlayerStore = ProfileStore.New(DATA_STORE_KEY, DEFAULT_PLAYER_DATA :: any)
 local Profiles : { [Player]: ProfileStore.Profile<PlayerDataTemplate.PlayerDataInterface<number>> } = {}
