@@ -8,13 +8,20 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local FastCast2 = require(ReplicatedStorage.Shared.Packages.FastCast2)
-local Signal = require(ReplicatedStorage.Shared.Packages.FastCast2.Signal)
-local TypeDefinitions = require(ReplicatedStorage.Shared.Packages.FastCast2.TypeDefinitions)
-local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
-local Config = require(ReplicatedStorage.Shared.Services.CastService.Dependencies.Config)
-local CastEnum = require(ReplicatedStorage.Shared.Services.CastService.Dependencies.CastEnum)
-local Types = require(ReplicatedStorage.Shared.Services.CastService.Dependencies.Types)
+
+local Shared = ReplicatedStorage.Shared
+local Packages = Shared.Packages
+
+local FastCast2 = require(Packages.FastCast2)
+local Signal = require(Packages.FastCast2.Signal)
+local TypeDefinitions = require(Packages.FastCast2.TypeDefinitions)
+local Janitor = require(Packages.Janitor)
+
+local Dependencies = script.Parent.Dependencies
+
+local Config = require(Dependencies.Config)
+local CastEnum = require(Dependencies.CastEnum)
+local Types = require(Dependencies.Types)
 
 local CastService = {}
 CastService.__index = CastService

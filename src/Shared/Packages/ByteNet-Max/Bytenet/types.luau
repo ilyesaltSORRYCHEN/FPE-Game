@@ -55,32 +55,32 @@ export type dataTypeInterface<T> = {
 
 -- Used internally to store callbacks and their state for both packets and queries
 export type Listener<T> = {
-	Callback: (data: T, target: Player?) -> any,
+	Callback: (data: T, target: Player) -> any,
 	OnceCallback: boolean
 }
 export type QueryListener<RequestType, ResponseType> = Listener<RequestType> & {
-	Callback: (data: RequestType, target: Player?) -> ResponseType,
+	Callback: (data: RequestType, target: Player) -> ResponseType,
 	Disconnecting: boolean?
 }
 
 -- Somewhat public facing: used as return result in definePacket
-type Packet<T> = {
+export type Packet<T> = {
 	sendToAll: (data: T) -> (),
 	sendTo: (data: T, target: Player) -> (),
 	sendToList: (data: T, targets: { Player }) -> (),
 
 	wait: () -> T,
 	send: (data: T, target: Player?) -> (),
-	listen: (callback: (data: T, player: Player?) -> ()) -> (),
-	listenOnce: (callback: (data: T, player: Player?) -> ()) -> (),
+	listen: (callback: (data: T, player: Player) -> ()) -> (),
+	listenOnce: (callback: (data: T, player: Player) -> ()) -> (),
 	disconnectAll: () -> (),
 }
 
 -- used as return result in defineQuery
 type Query<RequestType, ResponseType> = {
-	invoke: (request: RequestType, target: Player?) -> ResponseType,
-	listen: (callback: (request: RequestType, player: Player?) -> ResponseType) -> (),
-	listenOnce: (callback: (request: RequestType, player: Player?) -> ResponseType) -> (),
+	invoke: (request: RequestType, target: Player) -> ResponseType,
+	listen: (callback: (request: RequestType, player: Player) -> ResponseType) -> (),
+	listenOnce: (callback: (request: RequestType, player: Player) -> ResponseType) -> (),
 	disconnectAll: () -> (),
 }
 

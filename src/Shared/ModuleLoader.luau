@@ -1,26 +1,21 @@
 --!strict
---[[
-	Shitty module loader i put together in like 5 mins
-	
-]]
 
----hash table of functions that modules usually contain for initialization
+--- table of functions that modules usually contain for initialization
 local INIT_FUNCTIONS = {
-	"Init",
-	"init",
-	"Start",
-	"start",
+	"Init";
 }
 
 local ModuleLoader = {}
+
+ModuleLoader.Debug = false
 
 --[[
 	Loads a folder of modules.
 	@param Modules Folder - Folder of modules to load.
 ]]
-function ModuleLoader.Load<T>(Modules: Folder)
+function ModuleLoader.Load(Modules: Folder)
 	if Modules:IsA("ModuleScript") then
-		for key in require(Modules) do
+		for key in require(Modules) :: any do
 			if table.find(INIT_FUNCTIONS, key) then
 				Modules[key](Modules)
 			end
@@ -28,29 +23,31 @@ function ModuleLoader.Load<T>(Modules: Folder)
 		return
 	end
 
-	for _, Module: ModuleScript in Modules:GetDescendants() do
-		if Module:IsA("ModuleScript") and not Module:GetAttribute("Disabled") then
-			Debug(`Loading {Module.Parent.Name}/{Module.Name}...`, false)
+	for _, Module: ModuleScript in Modules:QueryDescendants("ModuleScript") do
+		if not Module:GetAttribute("Disabled") and not Module:GetAttribute("Loaded") then
+			Debug(`Loading {(Module.Parent :: Instance).Name}/{Module.Name}...`, false)
+
 			xpcall(function()
-				local ModuleTable = require(Module)
+				local ModuleTable = require(Module) :: any
 				if type(ModuleTable) ~= "table" then
 					return
 				end
 
-				for functionname, value in ModuleTable do
-					if type(value) ~= "function" then
-						continue
-					end
-
-					if table.find(INIT_FUNCTIONS, functionname) then
-						ModuleTable[functionname](ModuleTable)
+				for _, functionname in INIT_FUNCTIONS do
+					local moduleInitFunc = ModuleTable[functionname]
+					if moduleInitFunc then
+						moduleInitFunc(ModuleTable)
 						Debug(`Finished Loading {Module.Name}!`, true)
+						break
 					end
 				end
-			end, function()
-				Debug(`Loaded {Module.Name} with Errors`, true)
-				--print(debug.traceback(`Module {Module.Name},  :: `))
+				
+				Module:SetAttribute("Loaded", true)
+			end, function(err: string)
+				Debug(`!!! Loaded {Module.Name} with Errors !!!`, true)
+				Debug(err, true)
 			end)
+
 		end
 	end
 
@@ -58,10 +55,12 @@ function ModuleLoader.Load<T>(Modules: Folder)
 end
 
 function Debug(Message: string, Important: boolean)
-	if Important then
-		print(Message)
-	else
-		warn(Message)
+	if ModuleLoader.Debug then
+		if not Important then
+			print(Message)
+		else
+			warn(Message)
+		end
 	end
 end
 

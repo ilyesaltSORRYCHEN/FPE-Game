@@ -1,10 +1,10 @@
 export type State = {
 	Name		  : string;
 	Duration  	  : number;
-	Started   	  :	<T...>(T...) -> string;
-	Enter	 	  : (LastState: State) -> boolean;
-	Completed	  :  () -> ();
-	Exited		  : (LastState:State) -> ()
+	Started   	  :	((ExtraData: any) -> ())?;
+	Enter	 	  : ((LastState: State, any) -> boolean)?;
+	Completed	  :  (() -> ())?;
+	Exited		  : ((LastState:State) -> ())?
 }
 
 
@@ -15,7 +15,7 @@ export type StateMachine = {_duration:number,
 	States: {[string | any] : State}, 
 	Paused:boolean,
 	GuardClauseSwitch: (self:StateMachine, Next_State:string) -> (),
-	Switch:<T...>(self:StateMachine, Next_state: string, T...) -> (boolean), 
+	Switch:(self:StateMachine, Next_state: string, ExtraData: any) -> (boolean), 
 	IsState:(self:StateMachine, StateName:string) -> (),
 	CreateStates: (self: StateMachine, States: {State}, InitialStateName:string) -> (),
 	Update : (self: StateMachine) -> (),

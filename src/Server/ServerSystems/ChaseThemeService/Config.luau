@@ -1,0 +1,4 @@
+return {
+	CHASE_DISTANCE = 75;
+	CHECK_INTERVAL = 0.25;
+}

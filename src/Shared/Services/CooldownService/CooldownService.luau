@@ -2,7 +2,7 @@
 
 
 --[[
-	author: bread
+	author: chenerations
 	
 	notes: 
 	PLEASEE just handle all the timer countdowns in ONE connected function instead of connecting a new function 
@@ -194,7 +194,7 @@ function CooldownService.Construct(CooldownIcon : CooldownUiObject , DefaultDura
 			if self.TimeRemaining <= 0 then
 				self.CooldownIcon.Time.Visible = false
 				return;
-			elseif self.CooldownIcon.Time.Visible == false and self.TimeRemaining > 0 then 
+			elseif not self.CooldownIcon.Time.Visible and self.TimeRemaining > 0 then 
 				self.CooldownIcon.Time.Visible = true
 			end;
 			

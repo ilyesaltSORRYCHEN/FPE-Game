@@ -3,7 +3,9 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 
 local Shared = ReplicatedStorage.Shared
 
-local BetterAnimate   = require(Shared.ClientSystems.Character.MotionHandlers.BetterAnimate.BetterAnimate)
+local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
+local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
+local BetterAnimate   = require(Shared.ClientSystems.MotionHandlers.BetterAnimate.BetterAnimate)
 local CooldownService = require(Shared.Services.CooldownService.CooldownService)
 local Signal 		  = require(Shared.Packages.Signal)
 
@@ -15,7 +17,7 @@ export type CharacterType = "Executioner" | "Survivor"
 
 export type Signal = Signal.Signal<any>
 
-export type AbilityComponent = "Velocity"
+export type AbilityComponent = "Velocity" | "Flash"
 
 export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
 	Camera	  		 : Camera;
@@ -25,8 +27,32 @@ export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
 	StateMachine     : StateMachine<Statenames, Stateobjects>;
 	AnimationTracks  : AnimationTracks;
 	Animate	 		 : BetterAnimate.BetterAnimationInstance;
+	ChronoPlayerEntity : Chrono.Entity,
+
+	_janitor           : Janitor.Janitor
 };
 
+
+export type CharacterConfig = {
+	DISPLAY_NAME : string?;
+	DISPLAY_ORDER : number;
+	ICON : string;
+	PRICE : number?;
+
+	MAX_HEALTH : number;
+
+	WALK_SPEED : number;
+	RUN_SPEED : number;
+	JUMP_POWER  : number;
+
+	ANIMATION_SPEED : {
+		IDLE : number?;
+		WALK : number?;
+		RUN : number?;
+		JUMP : number?;
+		FALL : number?;
+	}?;
+}
 
 export type State = {
 	Name : string;
@@ -46,9 +72,38 @@ export type LivingEntity = {
 	PrimaryPart		 : BasePart?
 } 
 
+export type EmoteConfig = {
+	DisplayName : string?;
+	Icon : string?;
+	Description : string?;
+	Price : number?;
+	
+	Sync : {CharacterName}?;
+	
+	Traversal : boolean? | {
+		MovementSpeed : number?;
+	}?;
+
+	Properties : {
+		Looped : boolean?;
+		PlaybackSpeed : number?;
+	}?;
+
+	OnStart : (Character : LivingEntity) -> ()?;
+}
+
+export type SpringData = {
+	CFrame : CFrame;
+	Power : Vector3?;
+	Cooldown : number?;
+}
+
 export type EffectName	   = "Heal" | "Burn" | "Bleed" | "Madness"
-export type MapName 	   = "Prototype" | "Test"
-export type CharacterName  = "2011x" | "Kolossos" | "Sonic" | "MetalSonic" | "Eggman" | "Amy" | "Tails" | "Knuckles" | "Blaze" | "Silver" | "Cream"
+export type MapName 	   = "Testing" | "GreenHill (OM)"
+export type CharacterName  = Executioners | Survivors
+
+type Survivors = "Tails" | "Cream" | "MetalSonic"
+type Executioners = "CrimsonX" | "Kolossos" | "BadFuture"
 
 export type StunObject = {
 	StunDuration : number,
@@ -61,7 +116,6 @@ export type StunObject = {
 export type ServerCharacterAttributes = "Countering"
 
 export type CooldownObject = CooldownService.CooldownObject
-
 
 export type ActorInfo = {
 	OnSwitchSound : Sound;
@@ -92,6 +146,13 @@ export type function AddValueToTable(key, value)
 	return NEWTYPE
 end;
 
+--[[
+	Client's lag data used for lag compensation
+]]
+export type ClientData = {
+    ClientSendTime: number,
+    InterpolationDelay: number
+}
 
 
 --[[
@@ -164,6 +225,7 @@ export type StateMachine<StateNames, StateObject = any> = {_duration:number,
 	local x : StateMachine<"UsingAbility", UsingAbilityState>
 	x:Switch("UsingAbility", {}) ---autofills!!
 ]]
+
 type Animations<T> = {[T] : AnimationTrack | any}
 type Sounds	    = {[string] : Sound | any}
 type Emotes		= Folder
@@ -176,5 +238,5 @@ export type DefaultSurvivorStateMachine = StateMachine<DefaultSurvivorStates>
 export type DefaultExeClientActor 		= Actor<string, DefaultExeStates>
 export type DefaultSurvivorClientActor  = Actor<string, DefaultSurvivorStates>
 
-
-return 0;
+local Types = {}
+return Types;

@@ -1,46 +1,88 @@
-local Types = {}
-local Signal	= require(game.ReplicatedStorage.Shared.Packages.Signal)
+--!strict
 
---temporary signal to get type
-type TaggedName		= string
-export type Signal  = Signal.Signal<>
-export type HitboxData     = {HitboxCFrame:CFrame, HitboxSize:Vector3 | number, Params:OverlapParams | RaycastParams}
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage.Shared
+local Packages = Shared.Packages
 
 
-
+local HitboxTypes = 0
+local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
+local HitboxEnum = require(script.Parent.HitboxEnum)
+local Signal	= require(Packages.Signal)
 
 export type TaggedObject   = {TaggedAt:Vector3?, TaggedPart: BasePart?}
 
+export type HitboxParams<Mode, Target> = {
+    Mode: Mode,                              -- The hitbox mode, determining the shape of the spatial query (Box, Sphere)
+    Target: Target,                          -- The hitbox target, (Living which only accepts character models with humanoids, or Object which accepts any basepart ) 
+    
+    OverlapParams: OverlapParams?,           -- The overlap params, it defaults to the HurtboxFolder
 
-export type Tagged 		= {[TaggedName]: TaggedObject}
+    OriginPart: BasePart?,                   -- The origin part, which is used for velocity prediction and can be offset with CFrameOffset. If not set, then the origin would be (0, 0, 0) and there would be no velocity prediction, meaning CFrameOffset is just the CFrame
 
+    VisualizeHitbox: boolean?,               -- Visualize Hitbox, to render the shape of the hitbox for debugging purposes
 
+    SearchFunction: ((BasePart) -> (Model?)) | nil -- The function used to return the character model from the part queried, used only when the mode is Living
 
-
-export type HitboxModuleInstance = {
-	Stop			 : Stop,
-	Delay			 : number,
-	HitboxData		 : HitboxData,
-	Target			 : "Living" | "Objects", 
-	Start			 : Start, 
-	VisualizeHitbox  : boolean,
-	Tick		 	 : number, 
-	OnTriggered 	 : Signal.Signal<Model, BasePart | Model>, 
-	OnHitboxBegan	 : Signal.Signal<Model>, 
-	OnHitboxEnded	 : Signal.Signal<>,
-	Tagged			 : Tagged,
-	Name 			 : string;
-	MaxHitCount 	 : number,
-	VelocityPrediction : number,
-	HitboxMode : "Raycast" | "Box",
-	---PRIVATE:
-
-	_connections	 : {[string] : RBXScriptConnection},
 }
 
-export type Start  		 = (self:HitboxModuleInstance, Origin:BasePart, Duration:number, HitboxData:HitboxData?, ForceParams:OverlapParams?) -> string
-export type Stop 		 = (self:HitboxModuleInstance, HitboxID:string) -> ()
+export type HitboxModuleInstance<Mode, Target> = {
+	Start			 : (self:HitboxModuleInstance<Mode,Target>, HitboxData:HitboxData<Mode>, Duration: number?, MaxHitCount: number?, Debounce: number?) -> (), 
+	Stop			 : (self:HitboxModuleInstance<Mode,Target>) -> (),
+
+    Destroy          : (self:HitboxModuleInstance<Mode,Target>) -> (),
+
+    Started          : boolean,
+	
+    HitboxParams     : HitboxParams<Mode, Target>,
+
+	OnHit 	         : OnHitSignal<Mode, Target>, 
+	OnHitboxBegan	 : Signal.Signal<>, 
+	OnHitboxEnded	 : Signal.Signal<>,
+	
+
+	---PRIVATE:
+	_hitConn	     : RBXScriptConnection?,
+    _janitor         : Janitor.Janitor
+}
 
 
-return Types
+type LivingOnHitSignal<T> =  Signal.Signal<Humanoid>
+type ObjectHitSignal<T>   =  Signal.Signal<BasePart>
+
+export type function OnHitSignal(mode: type, target: type)
+    if target == types.singleton("Living") then
+        return LivingOnHitSignal(mode)
+    end
+
+    if target == types.singleton("Object") then
+        return ObjectHitSignal(mode)
+    end
+
+    error("Cast target must either be Living or Objects")
+    return types.never
+end
+
+type Params = typeof(OverlapParams.new())
+type CFrame = typeof(CFrame.new())
+type Vector3 = typeof(Vector3.new())
+
+export type function HitboxData(t: type)
+    local tab = types.newtable()
+
+    if t == types.singleton("Box") then
+		tab:setproperty(types.singleton("CFrameOffset"), CFrame)
+		tab:setproperty(types.singleton("Size"), Vector3)
+        return tab
+    end
+    if t == types.singleton("Sphere") then
+		tab:setproperty(types.singleton("PositionOffset"), Vector3)
+        tab:setproperty(types.singleton("Radius"), types.number)
+        return tab
+    end
+    error(`Cast mode must either be Raycast, Blockcast, or Spherecast`)
+    return types.never
+end
+
+return HitboxTypes

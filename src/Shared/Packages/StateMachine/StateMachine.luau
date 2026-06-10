@@ -55,7 +55,7 @@ type State = Types.State
 	@return returns a statemachine object.
 ]]
 function StateMachines.new(): (Types.StateMachine)
-	local StateMachine  = setmetatable({CurrentState = "", States = {}, Paused = false, _duration = 1, OnSwitched = Signal.new()}, {__index = StateMachines})
+	local StateMachine  = setmetatable({CurrentState = "", States = {}, Paused = false, _duration = 0, OnSwitched = Signal.new()}, {__index = StateMachines})
 	
 	return StateMachine :: (Types.StateMachine);
 end;
@@ -105,9 +105,9 @@ end;
 	Switch the statemachines state. Varargs are arguments that will be passed to the next states Started() function
 	@param Next_State_Name - The name of the next state.
 ]]
-function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ...: T...): ()
+function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ExtraData: any): (boolean)
 	local Next_State:State 	  		= self.States[Next_State_Name]
-	if not Next_State then print(`No state named {Next_State}`) return end
+	if not Next_State then print(`No state named {Next_State}`); return false; end
 
 	local Old_State_Name :string 		 = self.CurrentState 		   :: string
 	local Old_State		 :State 		 = self.States[Old_State_Name] :: State
@@ -115,13 +115,13 @@ function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: 
 	
 	local valid : boolean 
 	if Next_State.Enter then 
-		valid = Next_State.Enter(Old_State :: State, ...) 
+		valid = Next_State.Enter(Old_State :: State, ExtraData) 
 	end
 	
 	if valid then 
-		
-		if self.States[self.CurrentState].Exited then
-			self.States[self.CurrentState].Exited(Next_State)
+		local exitFunc = self.States[self.CurrentState].Exited
+		if exitFunc then
+			exitFunc(Next_State)
 		end
 		
 		self.CurrentState = Next_State.Name
@@ -131,12 +131,13 @@ function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: 
 		
 		self.OnSwitched:Fire(Next_State)
 		if Next_State.Started then
-			Next_State.Started(...)
+			Next_State.Started(ExtraData)
 		end
 	else 
 		self.CurrentState = Old_State_Name
 	end;
 	
+	return valid
 end;
 
 --[[
@@ -156,8 +157,8 @@ function StateMachines.Update(self: Types.StateMachine)
 		
 		if Current_State.Completed then 
 			Current_State.Completed() 
-		else 
-			self:Switch(self.CurrentState)
+		-- else 
+		-- 	self:Switch(self.CurrentState)
 		end;
 	end;
 	

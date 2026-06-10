@@ -116,6 +116,28 @@ function Utilities.DisconnectConnections(Connections: { RBXScriptConnection })
 	end
 end
 
+function Utilities:NewMultiplier(Character : Model, Type : "Speed" | "FieldOfView", Name : string, Amount : number?, Duration : number?) : NumberValue
+	local MultipliersFolder = Character:FindFirstChild("Multipliers")
+	local MultiplierType = MultipliersFolder:FindFirstChild(Type)
+	local ExistingMultiplier = MultiplierType:FindFirstChild(Name) :: NumberValue
+	
+	if not ExistingMultiplier then
+		ExistingMultiplier = Instance.new("NumberValue")
+		ExistingMultiplier.Name = Name
+		ExistingMultiplier.Parent = MultiplierType
+	end
+	
+	ExistingMultiplier.Value = Amount or 1
+	
+	if Duration then
+		task.delay(Duration, function()
+			ExistingMultiplier:Destroy()
+		end)
+	end
+	
+	return ExistingMultiplier
+end
+
 --[[function Utilities:Indicate(Type)
 	local Player = Players.LocalPlayer
 	local IndicatedType = Type or workspace.Players.Survivors:GetChildren()
@@ -161,27 +183,6 @@ end
 		NewIndicator.Parent = IndicatedType
 		NewIndicator.Adornee = IndicatedType
 	end
-end]]
-
-function Utilities.DictionairyLength(T: { [any]: any }): number
-	local n: number = 0
-	for k in T do
-		n += 1
-	end
-	return n :: number
-end
-
----Returns a random value from a dictionairy.
-function Utilities.RandomFromDictionairy<K>(Dict: { [K]: any }): any
-	local RandomVal = math.random(1, Utilities.DictionairyLength(Dict))
-	local n: number = 0
-
-	for k: K, val: any in Dict do
-		n += 1
-		if RandomVal == n then
-			return val :: any
-		end
-	end
 end
 
 function Utilities:Unindicate(Type)
@@ -219,6 +220,27 @@ function Utilities:Unindicate(Type)
 			task.delay(0.75, function()
 				ExistingIndicator:Destroy()
 			end)
+		end
+	end
+end]]
+
+function Utilities.DictionairyLength(T: { [any]: any }): number
+	local n: number = 0
+	for k in T do
+		n += 1
+	end
+	return n :: number
+end
+
+---Returns a random value from a dictionairy.
+function Utilities.RandomFromDictionairy<K>(Dict: { [K]: any }): any
+	local RandomVal = math.random(1, Utilities.DictionairyLength(Dict))
+	local n: number = 0
+
+	for k: K, val: any in Dict do
+		n += 1
+		if RandomVal == n then
+			return val :: any
 		end
 	end
 end
@@ -276,7 +298,7 @@ function Utilities:Flash(SelectedCharacter: Model, Data: any?)
 	end)
 end
 
-function Utilities:VFX(SelectedObject, V1)
+function Utilities:VFX(SelectedObject : Instance, V1 : boolean | number)
 	for _, VFX: ParticleEmitter in SelectedObject:GetChildren() do
 		if VFX:IsA("ParticleEmitter") then
 			if typeof(V1) == "boolean" then
@@ -367,15 +389,15 @@ end
 	return NewMeterBar
 end]]
 
-function Utilities:TweenBar(UI, Data: {})
+function Utilities:TweenBar(UI, Data: {Speed : number?, Min : number, Max : number})
 	local FinalData = {
-		["Speed"] = Data.Speed or 0.25,
+		["Speed"] = Data.Speed or 1,
 		["Min"] = Data.Min or 100,
 		["Max"] = Data.Max or 100,
 	}
 
 	UI:TweenSize(
-		UDim2.new(1 / (FinalData.Max / math.floor(FinalData.Min + FinalData.Speed)), 0, 1, 0),
+		UDim2.new(1 / (FinalData.Max / math.floor(FinalData.Min + 1 / FinalData.Speed)), 0, 1, 0),
 		Enum.EasingDirection.In,
 		Enum.EasingStyle.Linear,
 		0.1

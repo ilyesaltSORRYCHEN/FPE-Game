@@ -1,2 +1,0 @@
--- Cancels the original script
-

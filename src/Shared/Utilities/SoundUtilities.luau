@@ -10,14 +10,13 @@
 local SoundServices = {}
 
 
+local UtilFolder = script.Parent
+local Utilities = require(UtilFolder.Utilities)
 
 
 --Fetch a random sound from a folder of sounds.
 local function FolderSoundHandler(Folder: Folder): (Sound)
-	local Children: {Sound} = Folder:GetChildren() :: {Sound}
-
-	local Len:number 		= #Children
-	return Children[math.random(1, Len)]:: Sound;
+	return Utilities:Randomize(Folder:GetChildren()) :: Sound;
 end;
 
 

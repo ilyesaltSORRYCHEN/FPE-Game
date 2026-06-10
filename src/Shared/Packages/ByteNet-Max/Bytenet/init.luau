@@ -1,35 +1,48 @@
 local RunService = game:GetService("RunService")
 
-local clientProcess = require(script.process.client)
-local auto = require(script.dataTypes.auto)
-local array = require(script.dataTypes.array)
-local bool = require(script.dataTypes.bool)
-local buff = require(script.dataTypes.buff)
-local color3 = require(script.dataTypes.color3)
-local cframe = require(script.dataTypes.cframe)
-local float32 = require(script.dataTypes.float32)
-local float64 = require(script.dataTypes.float64)
-local inst = require(script.dataTypes.inst)
-local int16 = require(script.dataTypes.int16)
-local int32 = require(script.dataTypes.int32)
-local int8 = require(script.dataTypes.int8)
-local map = require(script.dataTypes.map)
-local nothing = require(script.dataTypes.nothing)
-local optional = require(script.dataTypes.optional)
-local string = require(script.dataTypes.string)
-local struct = require(script.dataTypes.struct)
-local uint16 = require(script.dataTypes.uint16)
-local uint32 = require(script.dataTypes.uint32)
-local uint8 = require(script.dataTypes.uint8)
-local unknown = require(script.dataTypes.unknown)
-local vec2 = require(script.dataTypes.vec2)
-local vec3 = require(script.dataTypes.vec3)
-local namespace = require(script.namespaces.namespace)
-local definePacket = require(script.packets.definePacket)
-local defineQuery = require(script.queries.defineQuery)
-local serverProcess = require(script.process.server)
-local values = require(script.replicated.values)
+local process = script.process
+local dataTypes = script.dataTypes
+local namespaces = script.namespaces
+local packets = script.packets
+local queries = script.queries
+local replicated = script.replicated
+
 local types = require(script.types)
+
+local clientProcess = require(process.client)
+local serverProcess = require(process.server)
+
+local auto = require(dataTypes.auto)
+local array = require(dataTypes.array)
+local bool = require(dataTypes.bool)
+local buff = require(dataTypes.buff)
+local color3 = require(dataTypes.color3)
+local cframe = require(dataTypes.cframe)
+local float32 = require(dataTypes.float32)
+local float64 = require(dataTypes.float64)
+local inst = require(dataTypes.inst)
+local int16 = require(dataTypes.int16)
+local int32 = require(dataTypes.int32)
+local int8 = require(dataTypes.int8)
+local map = require(dataTypes.map)
+local nothing = require(dataTypes.nothing)
+local optional = require(dataTypes.optional)
+local string = require(dataTypes.string)
+local struct = require(dataTypes.struct)
+local uint16 = require(dataTypes.uint16)
+local uint32 = require(dataTypes.uint32)
+local uint8 = require(dataTypes.uint8)
+local unknown = require(dataTypes.unknown)
+local vec2 = require(dataTypes.vec2)
+local vec3 = require(dataTypes.vec3)
+
+local namespace = require(namespaces.namespace)
+
+local definePacket = require(packets.definePacket)
+
+local defineQuery = require(queries.defineQuery)
+
+local values = require(replicated.values)
 
 values.start()
 

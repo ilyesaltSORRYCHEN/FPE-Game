@@ -5,254 +5,319 @@
 	Standard Hitbox Class implementation. 
 	Nothing too fancy.
 	
-	Author: bread
+	Author: bread (ft. memes2)
 ]]
 
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService 	 = game:GetService("RunService")
+
+
+local Shared = ReplicatedStorage.Shared
 
 
 --Dependencies
 
 local Dependencies		  = script.Parent.HitboxDependencies
-local Signal			  = require(game.ReplicatedStorage.Shared.Packages.Signal)
+local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
+local HitboxConfigs = require(ReplicatedStorage.Shared.Services.HitboxService.HitboxDependencies.HitboxConfigs)
+local Signal			  = require(Shared.Packages.Signal)
 local Types			 	  = require(Dependencies.Types)
 local HitboxUtils 		  = require(Dependencies["HitboxService.Utilities"])
-const Config			  = require(Dependencies["HitboxService.Config"])
 
+type HitboxId = string
 
 local HitboxModule 	 = {}
 
-
---Metamethods/private functions
-
-HitboxModule.__index = function(self, index : any) : (any)
-	if index == 'new' then 
-		print(`ClassInstance.new.new.(...) loops not allowed.`)
-		return;
-	end;
-
-	if rawget(self, index) then 
-		return self[index];
-	end;
-	return nil
-end;
-HitboxModule.__tostring = function(self : Types.HitboxModuleInstance)
-	return self.Name :: string;
-end;
+HitboxModule.__index = HitboxModule
 
 
+local HitboxEnum = require(Shared.Services.HitboxService.HitboxDependencies.HitboxEnum)
 
---Services
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService 	 = game:GetService("RunService")
-local bool = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.dataTypes.bool)
+local function ReconcileParams<T,U>(HitboxParams: Types.HitboxParams<T,U>?)
+	local defaultParams = HitboxConfigs.DefaultParams :: {[any]: any}
+	local params = HitboxParams :: {[any]: any}
 
-
-local VelocityPredictionConstant : number = Config.VELOCITY_PREDICTION
-local CFrameNew		 = CFrame.new
+	for i, v in defaultParams do
+		if params[i] == nil then
+			if defaultParams[i] == nil then
+				warn("Reconcilation failed for field ", i)
+				continue
+			end
+			params[i] = defaultParams[i]
+		end
+	end
+end
 
 --[[
-	Constructs a new HitboxHandler/HitboxModuleInstance.
+	Constructs a new hitbox object.
+	@method new
+	@within HitboxService
+
+	@param HitboxParams Types.HitboxParams<T,U> -- The parameters for the hitbox. E.g. Mode, Target, OriginPart, VisualizeHitbox. See the Types module in the HitboxService folder for extra info.
 ]]
-function HitboxModule.New(HitboxData : Types.HitboxData, MaxHitCount : number, Target: "Living" | "Objects", Name : string, Delay : number, Mode : "Box" | "Raycast" | "Shapecast", VisualizeHitbox : boolean) : (HitboxModuleInstance)
-	local self  = {
-	VisualizeHitbox = VisualizeHitbox or false;
-	MaxHitCount	 = MaxHitCount;
+function HitboxModule.new<T, U>(HitboxParams: Types.HitboxParams<T,U>) : (Types.HitboxModuleInstance<T,U>)
+	HitboxParams = HitboxParams or {} :: any
 
-	---Signal creation
-	OnHitboxBegan 	 = Signal.new();
-	OnHitboxEnded 	 = Signal.new();
-	OnTriggered 	 = Signal.new();
+	ReconcileParams(HitboxParams)
 
-	---More values
-	HitboxData   = HitboxData;
-	HitboxMode	 = Mode or "Box";
-	Tagged	     = {};
-	Target		 = Target;
-	Delay 		 = Delay;	
-	Name 		 = Name;
+	local Janitor = Janitor.new()
 
-	---PRIVATE:
-	_connections = {};
+	local onHitboxBegan = Signal.new()
+	local onHitboxEnded = Signal.new()
+	local onHit         = Signal.new()
+	
+	Janitor:Add(onHitboxBegan)
+	Janitor:Add(onHitboxEnded)
+	Janitor:Add(onHit)
+
+	local self  = {	
+		Started = false,
+
+		---Signal creation
+		OnHitboxBegan 	 = onHitboxBegan;
+		OnHitboxEnded 	 = onHitboxEnded;
+		OnHit 	         = onHit;
+
+		HitboxParams = HitboxParams,
+		
+		---PRIVATE:
+		_janitor     = Janitor
 	}	
 	
-	return setmetatable(self, HitboxModule) :: (HitboxModuleInstance);
+	return setmetatable(self, HitboxModule) :: any
 end;
 
+function HitboxModule.Destroy<T,U>(self: Types.HitboxModuleInstance<T,U>)
+	self:Stop()
+	self._janitor:Destroy()
+end
 
+local VELO_PREDICTION_CONSTANT = HitboxConfigs.VelocityPredictionConstant
 
 --[[
-	Starts a new hitbox.
+	Starts a hitbox. Make sure to connect some signals in order to actually deal with the objects collided.
+	@method Start
+	@within HitboxService
+
+	@param HitboxData -- Types.HitboxData<T> -- Data related to the hitbox such as Params
+	@param Duration number? -- How long the hitbox will last before stopping
+	@param MaxHitCount number? -- The maximum whole number of hits the hitbox can do before stopping
+	@param Debounce number? -- The intervals at which where a hitbox is queries (change this if you don't want to query every heartbeat)
 ]]
-@native function HitboxModule.Start(
-	self		: HitboxModuleInstance,
-	Origin  	: BasePart,
-	Duration	: number, 
-	ForceParams : OverlapParams | RaycastParams) : (HitboxId)
+function HitboxModule.Start<T,U>(
+	self		: Types.HitboxModuleInstance<T,U>,
+	HitboxData  : Types.HitboxData<T>,
+	Duration	: number?,
+	MaxHitCount : number?,
+	Debounce    : number?
+)
+	if self.Started then
+		warn("Tried to start hitbox again when hitbox already started")
+		print(debug.traceback())
+		return
+	end
+	MaxHitCount = MaxHitCount or math.huge
+	Debounce = Debounce or 0
+	Duration = Duration or math.huge
 	
-
-	local Params : OverlapParams | RaycastParams =  ForceParams or self.HitboxData.Params 
-	local FinalizedHBData : Types.HitboxData 	 =  self.HitboxData
-	local now : number 							 = workspace:GetServerTimeNow();
-	
-
+	self.Started = true
 	---Main hitbox logic connection.
 	local _conn	    : RBXScriptConnection
 
 	---Hitbox variables
-	const HITBOX_ID  = HitboxUtils.GenerateHitboxID()
 	local Hits		: {[Instance] : boolean}	= {}
-	local HitCount 		=  0
-	
-	
-	local	Hum  :Humanoid?				
-	local	Char :Model 	= (Origin :: any) :: Model
-	local	Root :BasePart?
-	
-	if Origin then 
-		Hum 	= HitboxUtils.ReturnIsLiving(Origin);
-		Char	= (Hum  and Hum.Parent :: any) :: Model;
-		Root 	= (Hum  and Char.PrimaryPart :: any);
-	end;
-	
-	
-	task.delay(self.Delay or 0, function()
-		self.Tagged[HITBOX_ID] = {}
-		self.OnHitboxBegan:Fire(Char)		
-		_conn = RunService.Heartbeat:Connect(function(dt : number)
-			
-			if  HitCount >= (self.MaxHitCount or HitCount)  then 
-				self.OnHitboxEnded:Fire()
-				HitboxUtils.Disconnect(_conn)
-				return;
-			end;
-			
-			if  workspace:GetServerTimeNow() - now > Duration then 
-				self.OnHitboxEnded:Fire()
-				HitboxUtils.Disconnect(_conn)
-				return;
-			end;
-			local HitboxCFrame : CFrame
-			local velocity : Vector3? = Root and Root.AssemblyLinearVelocity
+	local HitboxParams = self.HitboxParams
 
-			if Hum and velocity then
-				local Root_Cf:CFrame = Root.CFrame;
-				local ObjectSpaceVelocity = Root.CFrame.VectorToObjectSpace
-				local VelocityVector =  FinalizedHBData.HitboxCFrame *
-				 CFrameNew(ObjectSpaceVelocity(Root_Cf, velocity) / Vector3.new(9999, 9999, self.VelocityPrediction or VelocityPredictionConstant))  or FinalizedHBData.HitboxCFrame
-				
-				HitboxCFrame = Origin and Origin.CFrame * VelocityVector
-			else 
-				HitboxCFrame = Origin and Origin.CFrame * FinalizedHBData.HitboxCFrame  or FinalizedHBData.HitboxCFrame
-			end;
-			
-			if self.VisualizeHitbox then 
-				local VisualizerPart = HitboxUtils.CreateVisualizerPart(self, HitboxCFrame)
-				
-				task.delay(1, VisualizerPart.Destroy, VisualizerPart)
-			end;
-			
-			
-			local SpatialQueryResult: {BasePart}  = HitboxModule.QueryMethods[self.HitboxMode or "Box"](HitboxCFrame, FinalizedHBData.HitboxSize, Params)
-			local HasHitSomething:boolean	  = ((typeof(Hits) == "RaycastResult" and true) or (typeof(Hits) == "table" and #Hits > 0) or false)
-			if HasHitSomething then
-				if self.Target == "Living" then 
-					
-					for _, TaggedPart : BasePart in SpatialQueryResult do 
-						local VictimChar = TaggedPart:FindFirstAncestorOfClass("Model") :: Model
-						if not VictimChar or VictimChar == workspace then 
-							return;
-						end;
-						local Hum : Humanoid = VictimChar:FindFirstChildWhichIsA("Humanoid") :: Humanoid
+	local now: number = workspace:GetServerTimeNow()
+	local t = 0
 
-						if Hum and not Hits[VictimChar]  then 
-							if  HitCount >= (self.MaxHitCount or HitCount)   then 
-								self.OnHitboxEnded:Fire()
-								HitboxUtils.Disconnect(_conn)
-								return;
-							end;
+	self.OnHitboxBegan:Fire()	
+	local HitCount = 0
 
-							HitCount += 1;
-							Hits[VictimChar] = true
-							---self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)
-							self.OnTriggered:Fire(Char, VictimChar)
-						end
-					end
-					
-				else
-					
-					for _, TaggedPart : BasePart in SpatialQueryResult do 
-						if not Hits[TaggedPart] then 
-							HitCount += 1;
-							Hits[TaggedPart] = true
-							---self.Tagged[HitboxID][TaggedPart.Name] = HitboxUtils.NewHitboxTagObj(self, TaggedPart)
-							self.OnTriggered:Fire(Char, TaggedPart)
-						end;
-					end;
-				end;
-			end;
-		end)
+	
+
+	_conn = RunService.Heartbeat:Connect(function(dt : number)
+			
+		-- if  HitCount >= MaxHitCount  then 
+		-- 	self.OnHitboxEnded:Fire()
+		-- 	HitboxUtils.Disconnect(_conn)
+		-- 	return;
+		-- end;
+		local currentTime = workspace:GetServerTimeNow()
+
+		if currentTime - now >= Duration :: number then 
+			self.OnHitboxEnded:Fire()
+			HitboxUtils.Disconnect(_conn)
+			return;
+		end;
 		
-		--TODO:
-		self._connections[HITBOX_ID] = _conn
-		------------------------------------------------------^
+		if currentTime - t < Debounce :: number then
+			return
+		end
+		t = currentTime
+
+		local origin: CFrame = CFrame.new()
+
+		local originPart = HitboxParams.OriginPart
+		if originPart then
+			origin = originPart.CFrame + originPart.AssemblyLinearVelocity/Vector3.new(VELO_PREDICTION_CONSTANT, 9999, VELO_PREDICTION_CONSTANT)
+		end
+		if HitboxParams.VisualizeHitbox then
+			HitboxUtils.VisualizeHitbox(origin, HitboxParams, HitboxData)
+		end;
+		
+		local SpatialQueryResult: {BasePart}  = HitboxModule.QueryMethods[HitboxParams.Mode](HitboxData, HitboxParams.OverlapParams, origin)
+		if #SpatialQueryResult == 0 then return end
+		
+		if HitboxParams.Target == "Living" then
+			local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> Model
+			for _, part in SpatialQueryResult do
+				local model = searchFunc(part)
+				if not model then continue end
+				if Hits[model] then continue end
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				if not hum then continue end
+
+				HitCount += 1
+				Hits[model] = true
+				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Living>):Fire(hum)
+				if HitCount >= MaxHitCount :: number then
+					self.OnHitboxEnded:Fire()
+					HitboxUtils.Disconnect(_conn)
+					return;
+				end
+			end
+
+		elseif HitboxParams.Target == "Object" then
+
+			for _, part in SpatialQueryResult do
+				if Hits[part] then continue end
+
+				HitCount += 1
+				Hits[part] = true
+				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object>):Fire(part)
+				if HitCount >= MaxHitCount :: number then
+					self.OnHitboxEnded:Fire()
+					HitboxUtils.Disconnect(_conn)
+					return;
+				end
+			end
+
+		end
+		
 	end)
-	
-	
-	return HITBOX_ID :: (HitboxId);
+		
+	self._hitConn = _conn
 end;
 
-type HitboxId = string
+--TODO use a function to get rid of the repeated code with .Start and .StartOnce
 
+--[[
+	Starts a hitbox once and only detects parts in that single instant
+	@method Start
+	@within HitboxService
+
+	@param HitboxData -- Types.HitboxData<T> -- Data related to the hitbox such as Params
+	@param MaxHitCount number? -- The maximum whole number of hits the hitbox can do before stopping
+]]
+function HitboxModule.StartOnce<T,U>(
+	self: Types.HitboxModuleInstance<T,U>,
+	HitboxData  : Types.HitboxData<T>,
+	MaxHitCount    : number
+)
+	local _conn	    : RBXScriptConnection
+
+	---Hitbox variables
+	local Hits		: {[Instance] : boolean}	= {}
+	local HitboxParams = self.HitboxParams
+	
+	local HitCount = 0
+
+	local origin: CFrame = CFrame.new()
+
+	local originPart = HitboxParams.OriginPart
+	if originPart then
+		origin = originPart.CFrame + originPart.AssemblyLinearVelocity/Vector3.new(VELO_PREDICTION_CONSTANT, 9999, VELO_PREDICTION_CONSTANT)
+	end
+
+	if HitboxParams.VisualizeHitbox then
+		HitboxUtils.VisualizeHitbox(origin, HitboxParams, HitboxData)
+	end;
+		
+	local SpatialQueryResult: {BasePart}?  = HitboxModule.QueryMethods[HitboxParams.Mode](HitboxData, HitboxParams.OverlapParams, origin)
+	if not SpatialQueryResult then return end
+		
+	if HitboxParams.Target == "Living" then
+		local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> Model
+		for _, part in SpatialQueryResult do
+			local model = searchFunc(part)
+			if not model then continue end
+				if Hits[model] then continue end
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				if not hum then continue end
+
+				HitCount += 1
+				Hits[model] = true
+				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Living>):Fire(hum)
+				if HitCount >= MaxHitCount :: number then
+					return;
+				end
+			end
+
+		elseif HitboxParams.Target == "Object" then
+
+		for _, part in SpatialQueryResult do
+			if Hits[part] then continue end
+
+			HitCount += 1
+			Hits[part] = true
+			(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object>):Fire(part)
+			if HitCount >= MaxHitCount :: number then
+				return;
+			end
+		end
+
+	end
+end
 
 --[[[
 	Stop a hitbox.
-	@param HitboxID - The id of the hitbox.
 ]]
-function HitboxModule.Stop(
-	self	:HitboxModuleInstance,
-	HitboxID:string
-	) : ()
-	if not self._connections[HitboxID] then 
+function HitboxModule.Stop<T,U>(self : Types.HitboxModuleInstance<T,U>)
+	if not self.Started then
+		return
+	end
+	self.Started = false
+
+	if not self._hitConn then 
 		return;
 	end;
 	
-	local _conn : Signal.Connection = self._connections[HitboxID] :: Signal.Connection
+	local _conn : Signal.Connection = self._hitConn :: Signal.Connection
 	
 	_conn:Disconnect()
 	self.OnHitboxEnded:Fire()
 	
-	if self._connections[HitboxID] then 
-		self._connections[HitboxID] = nil 
-	end;
+	self._hitConn = nil 
 end;
-
---[[
-	Returns whether a given object is a HitboxModuleInstance.
-]]
-function HitboxModule.IsA(Obj : HitboxModuleInstance) : (boolean)
-	return (typeof(Obj) == "table" and getmetatable(Obj) == HitboxModule) :: (boolean);
-end;
-
 
 --Store variables that hold the methods, performs better in a loop.
-local PartsBoundInBox = workspace.GetPartBoundsInBox
-local Raycast 		  = workspace.Raycast
-
-
+local PartsBoundInBox             = workspace.GetPartBoundsInBox
+local PartsBoundInRadius 		  = workspace.GetPartBoundsInRadius
 
 --[[
 	Hash table of spatial query methods/raycasts.
 ]]
 HitboxModule.QueryMethods = {
-	["Box"] = function(HitboxCFrame : CFrame, HitboxSize : Vector3, Params : OverlapParams) : ({BasePart})
-		return PartsBoundInBox(workspace, HitboxCFrame,HitboxSize, Params)  :: ({BasePart})
+	["Box"] = function(HitboxData: Types.HitboxData<HitboxEnum.Box>, Params: OverlapParams, OriginCFrame: CFrame?) : ({BasePart})
+		OriginCFrame = OriginCFrame or CFrame.new() 
+		return PartsBoundInBox(workspace, OriginCFrame * HitboxData.CFrameOffset, HitboxData.Size, Params)  :: ({BasePart})
 	end,
-	["Raycast"] = function(HitboxCFrame : Vector3, HitboxSize : Vector3, Params : RaycastParams) : ({BasePart})
-		return Raycast(workspace, HitboxCFrame, HitboxSize, Params)  :: ({BasePart})
+	["Sphere"] = function(HitboxData: Types.HitboxData<HitboxEnum.Sphere>, Params: OverlapParams, OriginCFrame: CFrame?) : ({BasePart})
+		OriginCFrame = OriginCFrame or CFrame.new()
+		return PartsBoundInRadius(workspace, OriginCFrame.Position + HitboxData.PositionOffset, HitboxData.Radius, Params)  :: ({BasePart})
 	end,
 };
-
-type HitboxModuleInstance = Types.HitboxModuleInstance
-
 
 return HitboxModule
