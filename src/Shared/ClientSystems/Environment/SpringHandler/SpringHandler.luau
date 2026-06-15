@@ -52,7 +52,7 @@ function SpringModule:Check(Spring : typeof(Assets.VFX.SpringPad))
 	local SpringPower = Spring:GetAttribute("Power")
 	
 	if not SpringPower then
-		warn("No SpringPower attribute (should be a Vector3)")
+		warn("No SpringPower attribute (should be a Vector3!)")
 		return
 	end
 	
@@ -78,7 +78,7 @@ function SpringModule:Check(Spring : typeof(Assets.VFX.SpringPad))
 			
 			Velocity.Velocity = Vector3.new(SpringPower.X, SpringPower.Y, SpringPower.Z)
 			
-			task.wait(0.1)
+			task.wait()
 			
 			Velocity:Destroy()
 			return

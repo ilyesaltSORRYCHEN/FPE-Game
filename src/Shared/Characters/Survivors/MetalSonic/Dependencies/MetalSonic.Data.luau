@@ -27,13 +27,12 @@ const ABILITIES 		= {"Charge"}
 
 local MetalSonicData = {
 	["Charge"] = {
-		---TODO: So, components should actually be inside their own module too because
-		---a copy is made when calling the world:set() method 
 		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
 		["Velocity"] = WORLD:component() :: jecs.Component<Components.VelocityComponent>;
 		["State"]	 = {
+			WalkSpeed = 52;
 			AbilityDuration    = CONFIG.CHARGE_DURATION;
-			PreserveAnimations = true
+			PreserveAnimations = true;
 		} :: Types.UsingAbilityState;
 	};
 };
@@ -86,9 +85,9 @@ end;
 
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
-type MetalSonicAnimationFolders = "Moveset"
-export type MetalSonicAbilities = "Laugh" | "Beacon" | "Seek" | "Frisky"
-export type MetalSonicAnimationTracks = {Moveset : {}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
+type AbilityAnimations = "ChargeStart" | "ChargeLoop"
+export type MetalSonicAbilities = "Charge"
+export type MetalSonicAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 
 return MetalSonicData

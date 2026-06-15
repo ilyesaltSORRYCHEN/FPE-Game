@@ -1,4 +1,5 @@
-
+--!strict
+--!optimize 2
 
 return {
 	IDLE_WEIGHT = 1;

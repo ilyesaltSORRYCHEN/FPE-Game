@@ -68,7 +68,8 @@ export type Packet<T> = {
 	sendToAll: (data: T) -> (),
 	sendTo: (data: T, target: Player) -> (),
 	sendToList: (data: T, targets: { Player }) -> (),
-
+	sendToAllExcept: (data: T, except: Player) -> (),
+	
 	wait: () -> T,
 	send: (data: T, target: Player?) -> (),
 	listen: (callback: (data: T, player: Player) -> ()) -> (),

@@ -31,7 +31,6 @@ function CrimsonX.GetAbilityModules(): {ModuleScript}
 end
 
 
-
 function CrimsonX.init(CharacterWorld: jecs.World): CrimsonX_Types.CrimsonXEcsEntity
 	local CrimsonXEntity = CharacterWorld:entity()
 	

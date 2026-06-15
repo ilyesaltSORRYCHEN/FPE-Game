@@ -11,7 +11,7 @@ local _, CrimsonXPackets = pcall(function()
 		function()
 			return {
 				packets = {
-					["AbilityPacket_MainAttack"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.nothing); -- "AbilityPacket_" is an important prefix that means this is the packet name that will be fired when a move is used
+					["AbilityPacket_MainAttack"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.nothing); -- "AbilityPacket_" is an important prefix that means this is the packet name that will be fired immediately when a move is pressed
 					
 					["Laugh"] = Bytenet.definePacket({
 						value = Bytenet.struct({

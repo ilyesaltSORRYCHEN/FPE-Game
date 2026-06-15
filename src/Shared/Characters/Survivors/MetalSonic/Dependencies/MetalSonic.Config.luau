@@ -9,5 +9,6 @@ return {
 	RUN_SPEED = 34;
 	JUMP_POWER = 70;
 	
-	CHARGE_DURATION = 6;
-} :: Types.CharacterConfig
+	CHARGE_DURATION = 7;
+	CHARGE_DELAY = 1.5;
+}

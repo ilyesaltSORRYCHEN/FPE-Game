@@ -21,13 +21,30 @@ const WORLD             = jecs.world()
 const Cream_ENTITY   = WORLD:entity()
 const Abilities = {
 	"Adrenaline Rush";
+	"Command";
 }
 
 const CreamData = {
+	MAX_HEALTH = 100;
+	WALK_SPEED = 8;
+	RUN_SPEED = 34;
+	JUMP_POWER = 100;
+	ANIMATION_SPEED = {
+		RUN = 1.05;
+	};
+	CheeseHp = 50;
+	CheeseNbLife = 1;
+	GlideSpeed = 40;
+	GlideDescent = 10;
+
+	ADRENALINE_DURATION = 10;
+	ADRENALINE_COOLDOWN = 10;
+
+	ADRENALINE_SPEED = 20;
 	["Adrenaline Rush"] = {
 		["State"]	 = {
-			AbilityDuration    = CONFIG.ADRENALINE_DURATION;
-			PreserveAnimations = true;
+			AbilityDuration    	= 10;
+			PreserveAnimations 	= true;
 			WalkSpeed = CONFIG.ADRENALINE_SPEED;
 		} :: Types.UsingAbilityState;
 	};
@@ -74,7 +91,7 @@ end;
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
 type AbilityAnimations = "Glide" | "AdrenalineRush"
-export type CreamAbilities = "Adrenaline Rush"
+export type CreamAbilities = "Adrenaline Rush" | "Command"
 export type CreamAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 

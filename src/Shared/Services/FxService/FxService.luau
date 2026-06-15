@@ -1,0 +1,206 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Bytenet = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet)
+local types = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.types)
+
+--[[
+    This service is basically used to handle networking between the server and the client in order to generate fx
+
+    author: memes
+]]
+
+const IS_SERVER = RunService:IsServer()
+
+local FxService = {}
+
+local IsInit: boolean = false
+
+local GlobalFxPackets: {[number]: types.Packet<any>} = {}
+local GlobalFxPacketInfo: {[number]: FxPacketInfo<any>} = {}
+local GlobalFxListeners: {[number]: (GenericFxData<any>) -> ()} = {}
+
+
+local FxPacketId: number = 1
+local FxNetworkId: number = 1
+
+
+-- packet info to be translated later
+type FxPacketInfo<T> = {
+    reliablityType: "reliable" | "unreliable",
+    value: T
+}
+
+--[[
+	Creates and returns an Fx object. This object can be used to play vfx, sfx, or other stuff on the client only. The object returned can be used for both client and server to play an effect.
+	@method CreateFxObject<T>
+	@within FxService
+
+    @param isReliable boolean -- Whether the fx uses a reliable remote or unreliable remote. (Use unreliable if you're frequently playing the vfx and don't really care if a packet fails to arrive)
+    @param extraDataType T -- The bytenet type of the extra data. E.g. {field1 = Bytenet.float32, field2 = {field3 = Bytenet.uint8}}, Bytenet.float32, Bytenet.inst, etc. Do NOT use Bytenet.struct else you're gonna get an error
+    @param fxCallback (timeSinceRequest: boolean, extraData: T) -> () -- The callback which will be executed when the FX is played. The time since request was initiated and extra data are passed into this callback.
+]]
+function FxService.CreateFxObject<T>(isReliable: boolean, extraDataType: T): FxObjectCallback<T>
+    assert(not IsInit, "Cannot create new fx objects after Init() has already been called")
+
+    local function callback(fxCallback: (timeSinceRequest: number, extraData: T) -> ()): FxObject<T>
+
+        local currentFxPacketId = FxPacketId
+        FxPacketId += 1
+
+        GlobalFxPacketInfo[currentFxPacketId] = {
+            reliablityType = isReliable and "reliable" or "unreliable",
+            value = {
+                TimeSent = Bytenet.float32,
+                ExtraData = extraDataType
+            }
+        }
+
+
+        if IS_SERVER then
+            local function playFx(extraData: T, exception: Player?)
+                local pack = GlobalFxPackets[currentFxPacketId]
+                if exception then
+                    pack.sendToAllExcept({
+                        TimeSent = workspace:GetServerTimeNow(),
+                        ExtraData = extraData
+                    }, exception)
+                else
+                    pack.sendToAll({
+                        TimeSent = workspace:GetServerTimeNow(),
+                        ExtraData = extraData
+                    })
+                end
+            end
+
+            return {
+                PlayFx = playFx,
+                _packetId = currentFxPacketId,
+                _listener = nil
+            }
+        else
+
+            GlobalFxListeners[currentFxPacketId] = function(data: GenericFxData<T>)
+                fxCallback(workspace:GetServerTimeNow() - data.TimeSent, data.ExtraData)
+            end
+
+            local function playFx(extraData: T)
+                fxCallback(0, extraData)
+            end
+
+            return {
+                PlayFx = playFx,
+                _packetId = currentFxPacketId,
+            }
+        end
+    end
+    
+    return callback
+end
+
+--[[
+	Creates and returns an Fx object with a source model (which will be helpful for stuff like playing fx relative to a character's position).
+	@method CreateFxObjectWithModelSource<T>
+	@within FxService
+
+    @param isReliable boolean -- Whether the fx uses a reliable remote or unreliable remote. (Use unreliable if you're frequently playing the vfx and don't really care if a packet fails to arrive)
+    @param extraDataType T -- The bytenet type of the extra data. E.g. {field1 = Bytenet.float32, field2 = {field3 = Bytenet.uint8}}, Bytenet.float32, Bytenet.inst, etc. Do NOT use Bytenet.struct else you're gonna get an error
+    @param fxCallback (timeSinceRequest: boolean, extraData: T) -> () -- The callback which will be executed when the FX is played. The time since request was initiated and extra data are passed into this callback.
+]]
+function FxService.CreateFxObjectWithModelSource<T>(isReliable: boolean, extraDataType: T)
+    assert(not IsInit, "Cannot create new fx objects after Init() has already been called")
+
+    local function callback(FxCallback: (modelSource: Model, timeSinceRequest: number, extraData: T) -> ()): FxObject<{ModelSource: Model, ExtraData: T}>
+
+        local object = FxService.CreateFxObject(isReliable, {
+            ModelSource = Bytenet.inst :: Model,
+            ExtraData = extraDataType
+        })(function(timeSinceRequest: number, extraData: { ExtraData: T, ModelSource: Model })
+            FxCallback(extraData.ModelSource, timeSinceRequest, extraData.ExtraData)
+        end)
+
+        return object
+    end
+    
+    return callback
+end
+
+--[[
+	Initializes the given Fx Objects and set up their networking. This should be called on both client and server.
+	@method Init
+	@within FxService
+
+    @param fxObjects {[string]: FxObject<any>} -- The Fx objects to be initialized
+    @param debugName string? -- If an error occurs during initialization, this name will be used to give more helpful outputs.
+]]
+function FxService.Init(fxObjects: {[string]: FxObject<any>}, debugName: string?)
+    local FxNetworkName = "FX NETWORK " .. tostring(FxNetworkId)
+    local success = pcall(function()
+        local namespace = Bytenet.defineNamespace(FxNetworkName, function()
+            local fxPackets = {}
+            for name, object in fxObjects do
+                
+                local validBytenetPacketInfo: types.packetProps<any> = {}
+                local fxPacketInfo: FxPacketInfo<any> = GlobalFxPacketInfo[object._packetId]
+
+                validBytenetPacketInfo.reliabilityType = fxPacketInfo.reliablityType
+
+                local packetInfoValue = fxPacketInfo.value
+
+                local function translate(extraData: {[any]: any})
+                    --local extraData = struct._extraData
+                    -- All plain bytenet types have a "read" or "write" index
+                    if extraData["read"] then
+                        return extraData
+                    else
+                        -- otherwise, extraData gotta be a table of bytenet types, which will be translated to a bytenet struct
+                        local bytenetStruct = {}
+                        for name, value in extraData do
+                            bytenetStruct.name = translate(value)
+                        end
+                        --print(bytenetStruct)
+                        return Bytenet.struct(bytenetStruct)
+                    end
+                end
+
+                validBytenetPacketInfo.value = translate(packetInfoValue)
+
+                local validPacket = Bytenet.definePacket(validBytenetPacketInfo)
+                GlobalFxPackets[object._packetId] = validPacket
+                fxPackets[name] = validPacket
+            end
+
+            return {
+                packets = fxPackets
+            }
+        end)
+        
+        if not IS_SERVER then
+            for name, object in fxObjects do
+                namespace.packets[name].listen(GlobalFxListeners[object._packetId])
+            end
+        end
+
+        FxNetworkId += 1
+    end)
+
+    if not success then
+        warn(`An error occured while trying to set up the FX network for {debugName or FxNetworkName}. Make sure .Init() is called on both server and client to successfully set up the network.`)
+        print("If your vfx is called only on the client, you probably don't need to use this module (unless we add more features beyond the networking aspect)")
+    end
+end
+
+type GenericFxData<T> = {
+    TimeSent: number,
+    ExtraData: T
+}
+
+type FxObject<T> = {
+    PlayFx: (extraData: T, exception: Player?) -> (),
+    _packetId: number,
+}
+
+type FxObjectCallback<T> = (fxCallback: (timeSinceRequest: number, extraData: T) -> ()) -> FxObject<T>
+
+return FxService

@@ -13,9 +13,12 @@ local success, CreamPackets = pcall(function()
 					["cheese_init"] = Bytenet.definePacket({
 						value = Bytenet.nothing;
 					});
-					
-					["command_heal"] = Bytenet.definePacket({
-						value = Bytenet.string;
+					["Command"] = Bytenet.definePacket({
+						value = Bytenet.struct({
+							TargetInstance = Bytenet.optional(Bytenet.inst);
+							NewCheesePosition = Bytenet.optional(Bytenet.vec3);
+							Heal = Bytenet.bool;
+						})
 					});
 				};
 			}

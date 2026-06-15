@@ -1,11 +1,8 @@
 local Players = game:GetService('Players')
 local CollectionService = game:GetService('CollectionService')
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
-local ServerScriptService = game:GetService('ServerScriptService')
 
 local ModuleLoader		= require(ReplicatedStorage.Shared.ModuleLoader)
-
-task.spawn(ModuleLoader.Load, script)
 
 Players.PlayerAdded:Connect(function(NewPlayer)
 	local Leaderstats = Instance.new('Folder')
@@ -27,3 +24,5 @@ for _, Asset : BasePart in CollectionService:GetTagged("Transparent") do
 		Asset:ClearAllChildren()
 	end
 end
+
+ModuleLoader.Load(script)

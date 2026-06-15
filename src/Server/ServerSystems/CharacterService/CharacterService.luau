@@ -14,6 +14,7 @@ local Dependencies		= script.Parent.Dependencies
 
 local SharedCharacters = Shared.Characters
 
+require(ReplicatedStorage.Shared.Utilities.GeneralFx)
 
 ---local CharacterUtils	= require(Dependencies.CharacterServiceUtils)
 local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)

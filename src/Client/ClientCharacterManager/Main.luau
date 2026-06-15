@@ -131,7 +131,10 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 
 	---Creating objects & loading animations/modules
 	local ChronoPlayerEntity   = Holder.GetEntityFromPlayer(Player)
-	
+	while ChronoPlayerEntity == nil do
+		ChronoPlayerEntity = Holder.GetEntityFromPlayer(Player)
+		task.wait()
+	end
 	local ActorInit			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
 	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
 	local MovementTracks	   = Tracks.Movement 

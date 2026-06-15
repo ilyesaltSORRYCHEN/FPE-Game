@@ -39,13 +39,17 @@ function States.GetStates(Statemachine : Types.StateMachine<"Idle" | "Ability">,
 				
 				local Multipliers = Character:FindFirstChild("Multipliers") :: Folder
 				
-				for _, MultiplierType in Multipliers:GetChildren() do
-					for _, AbilityMultiplier in MultiplierType:GetChildren() do
-						if AbilityMultiplier.Name:find("State") then
-							AbilityMultiplier:Destroy()
+				if Multipliers then 
+					for _, MultiplierType in Multipliers:GetChildren() do
+						for _, AbilityMultiplier in MultiplierType:GetChildren() do
+							if AbilityMultiplier.Name:find("State") then
+								AbilityMultiplier:Destroy()
+							end
 						end
 					end
-				end
+				else 
+					print(`no multipliers found`)
+				end;
 			end;
 
 			["Duration"] = 0

@@ -114,7 +114,7 @@ function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: 
 	
 	
 	local valid : boolean 
-	if Next_State.Enter then 
+	if Next_State.Enter then
 		valid = Next_State.Enter(Old_State :: State, ExtraData) 
 	end
 	

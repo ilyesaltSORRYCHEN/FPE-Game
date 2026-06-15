@@ -3,6 +3,7 @@
 --- table of functions that modules usually contain for initialization
 local INIT_FUNCTIONS = {
 	"Init";
+	"init";
 }
 
 local ModuleLoader = {}

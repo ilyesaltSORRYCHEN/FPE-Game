@@ -12,23 +12,25 @@ local Network = require(Shared.BaseNetwork)
 local ServiceFolder = script.Parent
 local CONFIG = require(ServiceFolder.Config)
 
-local ChaseStates : {[Player] : boolean} = {}
+local PlayersFolder = workspace.Players
+
+local ChaseStates : PlayerChaseState = {}
 
 function ChaseService:IsSurvivorChased(SurvivorModel : Model) : boolean
-	local SurvivorRoot = SurvivorModel:FindFirstChild("HumanoidRootPart")
+	local SurvivorRoot = SurvivorModel:FindFirstChild("HumanoidRootPart") :: BasePart
 
 	if not SurvivorRoot then
 		return false
 	end
 
-	for _, Executioner in workspace.Players.Executioners:GetChildren() do
-		local ExecutionerRoot = Executioner:FindFirstChild("HumanoidRootPart")
+	for _, Executioner in PlayersFolder.Executioners:GetChildren() do
+		local ExecutionerRoot = Executioner:FindFirstChild("HumanoidRootPart") :: BasePart
 
 		if not ExecutionerRoot then
 			continue
 		end
 
-		local Distance =(SurvivorRoot.Position - ExecutionerRoot.Position).Magnitude
+		local Distance = (SurvivorRoot.Position - ExecutionerRoot.Position).Magnitude
 
 		if Distance <= CONFIG.CHASE_DISTANCE then
 			return true
@@ -39,9 +41,8 @@ function ChaseService:IsSurvivorChased(SurvivorModel : Model) : boolean
 end
 
 function ChaseService:Update()
-	for _, Survivor in workspace.Players.Survivors:GetChildren() do
-
-		local Player = Players:GetPlayerFromCharacter(Survivor)
+	for _, Survivor : Model in PlayersFolder.Survivors:GetChildren() do
+		local Player = Players:GetPlayerFromCharacter(Survivor) :: Player
 
 		if not Player then
 			continue
@@ -68,5 +69,11 @@ function ChaseService:Init()
 		end
 	end)
 end
+
+
+type PlayerChaseState = {
+	[Player] : boolean
+}
+
 
 return ChaseService

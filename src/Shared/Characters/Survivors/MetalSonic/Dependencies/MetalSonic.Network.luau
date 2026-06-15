@@ -4,14 +4,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Services		  = require(ReplicatedStorage.Shared.SharedServices)
 local Bytenet		  = Services.Bytenet
 
-local MetalSonicPackets = pcall(function()
+local _, MetalSonicPackets = pcall(function()
 	return Bytenet.defineNamespace("MetalSonic Moveset Packets",
 		function()
 			return {
 				packets = {
-					["Charge"] = Bytenet.definePacket(
-						{value = Bytenet.string :: "Charge Start" | "Charge End" | "Charged"}
-					);
+					["Charge"] = Bytenet.definePacket({
+						value = Bytenet.struct({
+							Duration = Bytenet.float64;
+							Delay = Bytenet.float64;
+						});
+					});
 				};
 			}
 		end)

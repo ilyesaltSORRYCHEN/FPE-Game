@@ -37,67 +37,98 @@ local Utilities	        = require(Shared.Utilities.Utilities)
 
 local TurningToMouse = false
 
+local function SetMass(Character : Model, Bool : boolean)
+	for _, Part in Character:GetDescendants() do
+		if Part:IsA("BasePart") then
+			Part.Massless = true
+		end
+	end
+end
+
 local MetalSonicInit = {
 	GetAbilities = Data.GetAbilities;
 	Connections = {} :: {RBXScriptConnection};
+	
 	["Charge"]   = function(characterClassObject : ClientMetalSonicObject, MetalSonicWorld : jecs.World, MetalSonicEntity : jecs.Entity)
 		--CHARGE_PACKET.send("Laugh Start")
-		local character       = characterClassObject.Character
+		local Character       = characterClassObject.Character
 		local humanoid        = characterClassObject.Humanoid
 		local root            = characterClassObject.HumanoidRootPart
 		local statemachine	  = characterClassObject.StateMachine
+		local animationtracks = characterClassObject.AnimationTracks
 		
-		
-		local Player = Players:GetPlayerFromCharacter(character) :: Player
+		local Player = Players:GetPlayerFromCharacter(Character) :: Player
 		local Mouse = Player:GetMouse() :: Mouse
 		local CursorHandler = require(Player.PlayerScripts.Client.CursorHandler) :: {ForceShiftlock : (bool : boolean) -> ()}
 		
+		local State = Data.Charge.State
+		local ChargeZoom = Utilities:NewMultiplier(Character, "FieldOfView", "ChargeZoom", 1)
 		
-		statemachine:Switch("Ability", Data.Charge.State)
+		local ChargeStartTrack = animationtracks.Moveset.ChargeStart
+		local ChargeTrack = animationtracks.Moveset.ChargeLoop
+		ChargeTrack.Looped = true
 		
-		local ChargeConnection : RBXScriptConnection
-		local TurningConnection : RBXScriptConnection
-		
-		local NewAttachment = Instance.new("Attachment")
-		NewAttachment.Parent = root
-
-		--EcsSystems.Flash(character, MetalSonicWorld:get(MetalSonicEntity, Data.Charge.Flash) :: Components.FlashComponent)
 		local LinearVelocity = Instance.new("LinearVelocity")
-		LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
-		LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-		LinearVelocity.PrimaryTangentAxis = Vector3.new(1, 0, 0)
-		LinearVelocity.SecondaryTangentAxis = Vector3.new(0, 0, 1)
-		LinearVelocity.Attachment0 = root.RootAttachment
-		LinearVelocity.Parent = character
-		LinearVelocity.MaxForce = math.huge
-		LinearVelocity.Enabled = false
+		local ChargeConnection : RBXScriptConnection
 		
-		if not character or not root or not statemachine then return end
-		
+		--EcsSystems.Flash(Character, MetalSonicWorld:get(MetalSonicEntity, Data.Charge.Flash) :: Components.FlashComponent)
+		statemachine:Switch("Ability", Data.Charge.State)
 		CursorHandler.ForceShiftlock(true)
-		TurningToMouse = true
+		animationtracks.Moveset.ChargeStart:Play()
+		TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Value = 0.75;
+		}):Play()
 		
-		ChargeConnection = RunService.RenderStepped:Connect(function()
-			if not character or not root or not statemachine or not LinearVelocity then return end
-			humanoid:Move(root.CFrame.LookVector * 15, false)
-		end)
-
-		TurningConnection = RunService.RenderStepped:Connect(function()
-			if TurningToMouse then
-				humanoid.AutoRotate = false
-				root.CFrame = root.CFrame:Lerp(CFrame.new(root.Position, Vector3.new(Mouse.Hit.Position.X, root.Position.Y, Mouse.Hit.Position.Z)), 0.25 / 2)
-			else
-				humanoid.AutoRotate = true
-			end
+		Network.packets.Charge.send({
+			Delay = CONFIG.CHARGE_DELAY;
+			Duration = State.AbilityDuration;
+		}, Player)
+		
+		task.delay(CONFIG.CHARGE_DELAY, function()
+			if not Character or not root or not statemachine then return end
+			
+			LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+			LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+			LinearVelocity.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+			LinearVelocity.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+			LinearVelocity.Attachment0 = root.RootAttachment
+			LinearVelocity.Parent = Character
+			LinearVelocity.MaxForce = math.huge
+			LinearVelocity.Enabled = false
+			
+			TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Value = 1.5;
+			}):Play()
+			
+			ChargeTrack:Play()
+			SetMass(Character, true)
+			TurningToMouse = true
+			ChargeConnection = RunService.RenderStepped:Connect(function()
+				if not Character or not root or not statemachine or not LinearVelocity then return end
+				humanoid:Move(root.CFrame.LookVector * 150, false)
+			end)
 		end)
 		
-		statemachine.OnSwitched:Once(function()
+		task.delay(State.AbilityDuration - (State.AbilityDuration / State.AbilityDuration), function()
+			if not Character or not root or not statemachine then return end
+			
+			TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Value = 1;
+			}):Play()
+			
+			ChargeTrack:Stop()
 			TurningToMouse = false
 			CursorHandler.ForceShiftlock(false)
 			ChargeConnection:Disconnect()
-			TurningConnection:Disconnect()
 			LinearVelocity:Destroy()
-			NewAttachment:Destroy()
+			return
+		end)
+		
+		statemachine.OnSwitched:Once(function()
+			if not Character or not root or not statemachine then return end
+			
+			ChargeZoom:Destroy()
+			SetMass(Character, false)
 			return
 		end)
 	end;
@@ -125,6 +156,10 @@ function MetalSonicInit:Init(characterClassObject : ClientMetalSonicObject, anim
 	
 	local Character = characterClassObject.Character
 	local Root = characterClassObject.HumanoidRootPart
+	local Humanoid = characterClassObject.Humanoid
+	
+	local Player = Players:GetPlayerFromCharacter(Character) :: Player
+	local Mouse = Player:GetMouse() :: Mouse
 	
 	
 	--[[local IK = Utilities.Make("IKControl", {Type = Enum.IKControlType.LookAt, Weight = 0.3, Parent = Root, ChainRoot = Actor.Rig:FindFirstChild("Torso2", true),
@@ -133,11 +168,20 @@ function MetalSonicInit:Init(characterClassObject : ClientMetalSonicObject, anim
 
 	IK.Enabled = true]]
 	
+	
+	
+	self.Connections.Turning = RunService.RenderStepped:Connect(function()
+		if TurningToMouse then
+			Humanoid.AutoRotate = false
+			Root.CFrame = Root.CFrame:Lerp(CFrame.new(Root.Position, Vector3.new(Mouse.Hit.Position.X, Root.Position.Y, Mouse.Hit.Position.Z)), 0.25 / 2)
+		else
+			Humanoid.AutoRotate = true
+		end
+	end)
 
 	return self.Connections :: {RBXScriptConnection};
 end;
 
 type ClientMetalSonicObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.MetalSonicAnimationTracks>
-
 
 return MetalSonicInit

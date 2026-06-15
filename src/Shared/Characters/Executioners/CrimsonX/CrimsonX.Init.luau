@@ -1,9 +1,7 @@
 --!strict
 
 --[[
-    Initializes CrimsonX, the dependencies shouldn't
-    be used outside of this.
-
+    Initializes CrimsonX
 	author: @awsomegamoraing
 ]]
 
@@ -27,6 +25,7 @@ local Dependencies = CrimsonX.Dependencies
 local CharacterEcs = Shared.Characters.CharactersEcs
 
 local AbilityPacketsHandler = require(ReplicatedStorage.Shared.Characters.Network.AbilityPacketsHandler)
+local GeneralFx = require(ReplicatedStorage.Shared.Utilities.GeneralFx)
 local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
 local Components   = require(CharacterEcs.Components.Components)
 
@@ -110,7 +109,8 @@ local CrimsonXInit = {
 		statemachine:Switch("Ability", Data.Seek.State)
 		SoundUtilities.PlaySound(root, Voicelines.MyHands, true)
 
-		EcsSystems.Flash(character, CrimsonXWorld:get(CrimsonXEntity, Data.Laugh.Flash) :: Components.FlashComponent)
+		--EcsSystems.Flash(character, CrimsonXWorld:get(CrimsonXEntity, Data.Laugh.Flash) :: Components.FlashComponent)
+		GeneralFx.Flash.PlayFx({ModelSource = character})
 
 		statemachine.OnSwitched:Once(function()
 			SeekRun:Stop()
@@ -204,19 +204,19 @@ function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animatio
 	local NewMeter = CrimsonXVFX.UI.Entertainment:Clone()
 	NewMeter.Parent = GameUI.Character
 	
-	local function UpdateMeter(GivenAmount : number)
-		Utilities:TweenBar(NewMeter.Bar, {
-			Min = GivenAmount;
-			Max = Entertainment.Max;
-			Speed = 0.5;
-		})
-	end
-	
 	if CrimsonXInit.Signal then
 		CrimsonXInit.Signal:DisconnectAll()
 		CrimsonXInit.Signal:Destroy()
 	end
 	CrimsonXInit.Signal = Signal.new()
+	
+	CrimsonXInit.Signal:Connect(function(GivenAmount : number)
+		Utilities:TweenBar(NewMeter.Bar, {
+			Min = GivenAmount;
+			Max = Entertainment.Max;
+			Speed = 0.5;
+		})
+	end)
 	
 	--[[self.Connections.IdleTap = animationTracks.Movement.Idle:GetMarkerReachedSignal("Step"):Connect(function()
 		if Humanoid.MoveDirection.Magnitude < 0.5 and Humanoid.FloorMaterial ~= Enum.Material.Air then
@@ -227,9 +227,6 @@ function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animatio
 			}, Players:GetPlayerFromCharacter(Character))
 		end
 	end)]]
-	
-	UpdateMeter(Entertainment.Current)
-	CrimsonXInit.Signal:Connect(UpdateMeter)
 	
 	self.Connections.Beacon = workspace.Map.Game.Objects.ChildAdded:Connect(function(NewBeacon)
 		if NewBeacon.Name:find("Beacon") and NewBeacon:IsA("Model") and NewBeacon:GetAttribute("Owner") == Player.Name then

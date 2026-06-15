@@ -29,6 +29,9 @@ const Network      = require(Dependencies["Cream.Network"])
 const CONFIG	   = require(Dependencies["Cream.Config"])
 local AbilityUtils = require(Shared.Utilities.AbilityUtilities)
 
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
 const BaseNetwork  = require(Shared.BaseNetwork)
 
 --Network = Network.packets
@@ -51,7 +54,7 @@ local CreamInit = {
 	Connections = {} :: {RBXScriptConnection};
 	CheeseTarget = nil :: Player?;
 	CommandSelect = nil :: Player?;
-	
+
 	["Adrenaline Rush"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
 		local animationTracks = characterClassObject.AnimationTracks
 		local character       = characterClassObject.Character
@@ -67,6 +70,7 @@ local CreamInit = {
 		AdrenalineRushTrack.Looped = true
 		
 		statemachine:Switch("Ability", Data["Adrenaline Rush"].State)
+		if not character or not root or not statemachine then return end
 
 		local RushConnection : RBXScriptConnection
 		local TurningConnection : RBXScriptConnection
@@ -81,8 +85,6 @@ local CreamInit = {
 		LinearVelocity.Parent = character
 		LinearVelocity.MaxForce = math.huge
 		LinearVelocity.Enabled = false
-		
-		if not character or not root or not statemachine then return end
 		
 		CursorHandler.ForceShiftlock(true)
 		
@@ -100,7 +102,7 @@ local CreamInit = {
 		
 		RushConnection = RunService.RenderStepped:Connect(function()
 			if not character or not root or not statemachine or not LinearVelocity then return end
-			humanoid:Move(root.CFrame.LookVector * 20, false)
+			humanoid:Move(root.CFrame.LookVector * Data.ADRENALINE_SPEED, false)
 		end)
 		
 		TurningConnection = RunService.RenderStepped:Connect(function()
@@ -125,8 +127,60 @@ local CreamInit = {
 		end)
 	end;
 	
+	-- The CommandHeal ability function TODO: Check holding the button
 	["Command"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
-		
+		local character       = characterClassObject.Character
+		local root            = characterClassObject.HumanoidRootPart
+		local humanoid		  = characterClassObject.Humanoid :: Humanoid
+		if not character or not root or not humanoid or not Camera or not LocalPlayer then return end
+
+
+		local SendData : any = {} 
+		UserInputService.InputBegan:Once(function(input, gameProcessed)
+			if gameProcessed then return end
+
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				local mousePos = UserInputService:GetMouseLocation()
+
+				local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
+
+				local Params = RaycastParams.new()
+				Params.FilterType = Enum.RaycastFilterType.Exclude
+				Params.FilterDescendantsInstances = {LocalPlayer.Character}
+
+				local MousePosition = workspace:Raycast(
+					Ray.Origin,
+					Ray.Direction * 1000,
+					Params
+				)
+				if not MousePosition then return end
+
+				SendData.TargetInstance = MousePosition.Instance
+				SendData.NewCheesePosition = MousePosition.Position
+				SendData.Heal = false
+			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+				local mousePos = UserInputService:GetMouseLocation()
+
+				local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
+
+				local Params = RaycastParams.new()
+				Params.FilterType = Enum.RaycastFilterType.Exclude
+				Params.FilterDescendantsInstances = {LocalPlayer.Character}
+
+				local MousePosition = workspace:Raycast(
+					Ray.Origin,
+					Ray.Direction * 1000,
+					Params
+				)
+				if not MousePosition then return end
+
+				SendData.TargetInstance = MousePosition.Instance
+				SendData.NewCheesePosition = nil
+				SendData.Heal = true
+			end
+			Network.packets.Command.send(SendData, LocalPlayer)
+		end)
+
 	end;
 };
 
@@ -149,8 +203,8 @@ function Passives:UpdateGliding(character : Model, root : BasePart, Velocity : B
 		GlideTrack:Play()
 	end
 	
-	local glideSpeed = CONFIG.GlideSpeed
-	local glideDescent = CONFIG.GlideDescent
+	local glideSpeed = Data.GlideSpeed
+	local glideDescent = Data.GlideDescent
 	local lookVector = root.CFrame.LookVector
 	
 	root.CFrame = CFrame.new(root.Position, root.Position + lookVector)
@@ -223,7 +277,7 @@ function CreamInit:Init(characterClassObject : ClientCreamObject, animationTrack
 	
 	local Player = Players:GetPlayerFromCharacter(characterClassObject.Character) :: Player
 	
-	characterClassObject.Animate:SetSpeed(CONFIG.ANIMATION_SPEED)
+	characterClassObject.Animate:SetSpeed(Data.ANIMATION_SPEED)
 	
 	TurningToMouse = false
 	

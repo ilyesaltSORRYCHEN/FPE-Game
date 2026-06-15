@@ -27,11 +27,11 @@ local Network = require(Shared.BaseNetwork)
 
 function SpringModule:Init()
 	Network.Map.packets.Springs.listen(function(GivenSprings, Player)
-		local CurrentSprings = {}
-		
-		if #GivenSprings <= 0 then
+		if #GivenSprings == 0 then
 			return
 		end
+		
+		local CurrentSprings = {}
 		
 		local IdleAnimation = SpringAnimations:FindFirstChild("Idle")
 		local TriggerAnimation = SpringAnimations:FindFirstChild("Trigger")
@@ -52,9 +52,6 @@ function SpringModule:Init()
 			IdleTrack.Priority = Enum.AnimationPriority.Idle
 			IdleTrack.Looped = true
 			IdleTrack:Play()
-			
-			local TriggerTrack = AnimationController.Animator:LoadAnimation(TriggerAnimation)
-			TriggerTrack.Priority = Enum.AnimationPriority.Action
 			
 			table.insert(CurrentSprings, NewSpringPad)
 		end

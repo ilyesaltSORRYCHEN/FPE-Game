@@ -100,7 +100,7 @@ local VELO_PREDICTION_CONSTANT = HitboxConfigs.VelocityPredictionConstant
 	@method Start
 	@within HitboxService
 
-	@param HitboxData -- Types.HitboxData<T> -- Data related to the hitbox such as Params
+	@param HitboxData Types.HitboxData<T> -- Data related to the hitbox such as Params
 	@param Duration number? -- How long the hitbox will last before stopping
 	@param MaxHitCount number? -- The maximum whole number of hits the hitbox can do before stopping
 	@param Debounce number? -- The intervals at which where a hitbox is queries (change this if you don't want to query every heartbeat)
