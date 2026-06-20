@@ -22,6 +22,7 @@ const Cream_ENTITY   = WORLD:entity()
 const Abilities = {
 	"Adrenaline Rush";
 	"Command";
+	"HealingPrayer"
 }
 
 const CreamData = {
@@ -34,13 +35,18 @@ const CreamData = {
 	};
 	CheeseHp = 50;
 	CheeseNbLife = 1;
+	CheeseHealCD = 25;
+	
+	HealingPrayerAmount = 5;
+	HealingPrayerRange = 50;
+
 	GlideSpeed = 40;
 	GlideDescent = 10;
 
 	ADRENALINE_DURATION = 10;
 	ADRENALINE_COOLDOWN = 10;
-
 	ADRENALINE_SPEED = 20;
+
 	["Adrenaline Rush"] = {
 		["State"]	 = {
 			AbilityDuration    	= 10;
@@ -91,7 +97,7 @@ end;
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
 type AbilityAnimations = "Glide" | "AdrenalineRush"
-export type CreamAbilities = "Adrenaline Rush" | "Command"
+export type CreamAbilities = "Adrenaline Rush" | "Command" | "HealingPrayer"
 export type CreamAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 

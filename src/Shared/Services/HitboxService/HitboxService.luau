@@ -89,8 +89,9 @@ function HitboxModule.new<T, U>(HitboxParams: Types.HitboxParams<T,U>) : (Types.
 end;
 
 function HitboxModule.Destroy<T,U>(self: Types.HitboxModuleInstance<T,U>)
-	self:Stop()
 	self._janitor:Destroy()
+	table.clear(self)
+	setmetatable(self, nil)
 end
 
 local VELO_PREDICTION_CONSTANT = HitboxConfigs.VelocityPredictionConstant
@@ -183,8 +184,7 @@ function HitboxModule.Start<T,U>(
 				Hits[model] = true
 				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Living>):Fire(hum)
 				if HitCount >= MaxHitCount :: number then
-					self.OnHitboxEnded:Fire()
-					HitboxUtils.Disconnect(_conn)
+					self:Stop()
 					return;
 				end
 			end
@@ -198,8 +198,7 @@ function HitboxModule.Start<T,U>(
 				Hits[part] = true
 				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object>):Fire(part)
 				if HitCount >= MaxHitCount :: number then
-					self.OnHitboxEnded:Fire()
-					HitboxUtils.Disconnect(_conn)
+					self:Stop()
 					return;
 				end
 			end
@@ -207,7 +206,7 @@ function HitboxModule.Start<T,U>(
 		end
 		
 	end)
-		
+	self._janitor:Add(_conn)
 	self._hitConn = _conn
 end;
 
@@ -290,15 +289,11 @@ function HitboxModule.Stop<T,U>(self : Types.HitboxModuleInstance<T,U>)
 	end
 	self.Started = false
 
-	if not self._hitConn then 
-		return;
-	end;
-	
-	local _conn : Signal.Connection = self._hitConn :: Signal.Connection
-	
-	_conn:Disconnect()
+	if self._hitConn then
+		self._hitConn:Disconnect()
+	end
+
 	self.OnHitboxEnded:Fire()
-	
 	self._hitConn = nil 
 end;
 

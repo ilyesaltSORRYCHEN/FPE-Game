@@ -14,9 +14,7 @@ export type PlayerDataInterface<T = number> = {
 	};
 };
 
-type CharacterData = {
-	Cosmetics
-}
+type CharacterData = {SurvivorCosmetics | ExecutionerCosmetics}
 
 type SurvivorCosmetics = {
 	Top : string;

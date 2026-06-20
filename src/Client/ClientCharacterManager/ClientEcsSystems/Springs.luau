@@ -40,11 +40,14 @@ function SpringModule:Init()
 			local NewSpringPad = Assets.VFX.SpringPad:Clone()
 			NewSpringPad.Parent = workspace.Map.Game.Springs
 			
-			NewSpringPad:SetAttribute("Power", SpringData.Power or Vector3.new(0, 75, 0))
-			NewSpringPad:SetAttribute("Cooldown", SpringData.Cooldown or 5)
+			local Power = SpringData.Power or Vector3.new(0, 75, 0)
+			local Cooldown = SpringData.Cooldown or 5
 			
-			local Color = NewSpringPad:GetAttribute("Power").Y >= Vector3.new(0, 120, 0).Y and Color3.fromRGB(195, 40, 3) or Color3.fromRGB(255, 175, 0)
-			NewSpringPad:PivotTo(SpringData.CFrame * CFrame.new(0, 1.5, 0))
+			NewSpringPad:SetAttribute("Power", Power)
+			NewSpringPad:SetAttribute("Cooldown", Cooldown)
+			
+			local Color = Power.Y >= Vector3.new(0, 120, 0).Y and Color3.fromRGB(195, 40, 3) or Color3.fromRGB(255, 175, 0)
+			NewSpringPad:PivotTo(SpringData.CFrame * CFrame.new(0, 0.75, 0))
 			NewSpringPad.Base.Color = Color
 			
 			local AnimationController = NewSpringPad.AnimationController

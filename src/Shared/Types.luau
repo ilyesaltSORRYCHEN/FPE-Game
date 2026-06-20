@@ -5,6 +5,7 @@ local Shared = ReplicatedStorage.Shared
 
 local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
+local MultiplierTypes = require(ReplicatedStorage.Shared.Services.MultiplierService.Dependencies.MultiplierTypes)
 local BetterAnimate   = require(Shared.ClientSystems.MotionHandlers.BetterAnimate.BetterAnimate)
 local CooldownService = require(Shared.Services.CooldownService.CooldownService)
 local Signal 		  = require(Shared.Packages.Signal)
@@ -19,6 +20,11 @@ export type Signal = Signal.Signal<any>
 
 export type AbilityComponent = "Velocity" | "Flash"
 
+export type CharacterActorMultipliers = {
+	Speed: MultiplierTypes.Multiplier,
+	FieldOfView: MultiplierTypes.Multiplier
+}
+
 export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
 	Camera	  		 : Camera;
 	Character 		 : Model;
@@ -28,7 +34,7 @@ export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
 	AnimationTracks  : AnimationTracks;
 	Animate	 		 : BetterAnimate.BetterAnimationInstance;
 	ChronoPlayerEntity : Chrono.Entity,
-
+	ActorMultipliers   : CharacterActorMultipliers,
 	_janitor           : Janitor.Janitor
 };
 
@@ -202,9 +208,9 @@ end;
 --Default using ability state.
 export type UsingAbilityState = {
 	WalkSpeed		   : number?,
-	JumpPower		   : number,
-	PreserveAnimations : PreserveAnimations,
-	AbilityDuration	   : number
+	JumpPower		   : number?;
+	PreserveAnimations : PreserveAnimations?;
+	AbilityDuration	   : number?;
 }
 
 export type StateMachine<StateNames, StateObject = any> = {_duration:number,

@@ -1,2 +1,5 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-require(ReplicatedStorage.Shared.Utilities.GeneralFx)
+local FxService = require(ReplicatedStorage.Shared.Services.FxService.FxService)
+local GeneralFx = require(ReplicatedStorage.Shared.Utilities.GeneralFx)
+
+FxService.Init(GeneralFx)

@@ -110,7 +110,9 @@ function AbilityUtilities.Heal(victim : Model, healAmount : number, healSound : 
 	if hum then
 		Utilities:Flash(victim, HEALING_FLASH)
 		SoundUtilities.PlaySound(root, healSound, true)
-		hum.Health += healAmount
+		local res = math.min(hum.Health + healAmount, hum.MaxHealth)
+		hum.Health = res
+		return res
 	end;
 end;
 
@@ -164,6 +166,93 @@ function AbilityUtilities.DashVelocity(root : BasePart, VelocityType : VelocityT
 
 	return self 
 end;
+
+
+--[[
+	Checks if a target instance is a player or not
+	@params TargetInstance Instance
+	@return boolean
+]]
+function AbilityUtilities.CheckIfInstanceIsPlayer(TargetInstance: Instance): boolean
+	if TargetInstance:IsA("BasePart") then
+		local Character = TargetInstance:FindFirstAncestorOfClass("Model") :: Model
+		if not Character then return false end
+
+		local Player = Players:GetPlayerFromCharacter(Character) :: Player
+		if Player then
+			return true
+		end
+	end
+	return false
+end
+
+
+--[[
+	Get the closest player from a root part under MaxDistance studs
+	@params Root BasePart
+	@params MaxDistance number
+	@return Player?
+]]
+function AbilityUtilities.GetClosestPlayerFromRootPart(Root : BasePart, MaxDistance : number): Player?
+	local ClosestPlayer = nil :: Player?
+	local ClosestDistance = MaxDistance
+
+	for _, Player in Players:GetPlayers() do
+		local Character = Player.Character :: Model
+		local CurrentPlayerRoot = Character:FindFirstChild("HumanoidRootPart") :: BasePart
+
+		if CurrentPlayerRoot and CurrentPlayerRoot ~= Root then
+			local Distance = (Root.Position - CurrentPlayerRoot.Position).Magnitude
+
+			if Distance < ClosestDistance then
+				ClosestDistance = Distance
+				ClosestPlayer = Player
+			end
+		end
+	end
+
+	return ClosestPlayer
+end
+
+
+--[[
+	Get the closest players from a root part under MaxDistance studs
+	@params Root BasePart
+	@params MaxDistance number
+	@return {Player}
+]]
+function AbilityUtilities.GetClosePlayersFromRootPart(Root : BasePart, MaxDistance : number): {Player}
+	local PlayerList = {} :: {Player}
+
+	for _, Player in Players:GetPlayers() do
+		local Character = Player.Character :: Model
+		local CurrentPlayerRoot = Character:FindFirstChild("HumanoidRootPart") :: BasePart
+
+		if CurrentPlayerRoot and CurrentPlayerRoot ~= Root then
+			local Distance = (Root.Position - CurrentPlayerRoot.Position).Magnitude
+
+			if Distance < MaxDistance then
+				table.insert(PlayerList, Player)
+			end
+		end
+	end
+
+	return PlayerList
+end
+
+
+--[[
+	Get the distance between a player and a root part
+	@params Root BasePart
+	@params TargetPlayer Player
+	@return number
+]]
+function AbilityUtilities.GetDistanceBetweenPlayerFromRootPart(Root : BasePart, TargetPlayer : Player): number
+	local Character = TargetPlayer.Character :: Model
+	local CurrentPlayerRoot = Character:FindFirstChild("HumanoidRootPart") :: BasePart
+
+	return (Root.Position - CurrentPlayerRoot.Position).Magnitude
+end
 
 
 type VelocityConnection = {

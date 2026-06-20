@@ -15,6 +15,9 @@ local _, MetalSonicPackets = pcall(function()
 							Delay = Bytenet.float64;
 						});
 					});
+					["Repair"] = Bytenet.definePacket({
+						value = Bytenet.int16;
+					});
 				};
 			}
 		end)

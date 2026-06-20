@@ -23,15 +23,21 @@ local MetalSonicSounds = CharacterFolder.Sounds
 
 const WORLD             = jecs.world()
 const METALSONIC_ENTITY   = WORLD:entity()
-const ABILITIES 		= {"Charge"}
+const ABILITIES 		= {"Charge"; "Self-Repair"}
 
 local MetalSonicData = {
 	["Charge"] = {
 		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
-		["Velocity"] = WORLD:component() :: jecs.Component<Components.VelocityComponent>;
 		["State"]	 = {
-			WalkSpeed = 52;
+			WalkSpeed = CONFIG.CHARGE_SPEED;
 			AbilityDuration    = CONFIG.CHARGE_DURATION;
+			PreserveAnimations = true;
+		} :: Types.UsingAbilityState;
+	};
+	["Repair"] = {
+		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
+		["State"]	 = {
+			AbilityDuration    = CONFIG.REPAIR_INTERVAL * CONFIG.REPAIR_MAX;
 			PreserveAnimations = true;
 		} :: Types.UsingAbilityState;
 	};
@@ -51,7 +57,7 @@ function MetalSonicData.construct(root : BasePart, animationTracks : MetalSonicA
 	WORLD:set(METALSONIC_ENTITY, Charge.Flash, {
 		FlashCount = 4;
 		WaitBetweenFlash = 0.2;
-		Sound			 = MetalSonicSounds.Moveset.Charge.Charge;
+		Sound			 = MetalSonicSounds.Moveset.Charge.Start;
 		SpeedIncreasePerFlash = 0;
 	} :: Components.FlashComponent)
 end;
@@ -78,15 +84,15 @@ end;
 --[[
 	Returns the constant reference to MetalSonic's ability name array.
 ]]
-function MetalSonicData:GetAbilities() : ({MetalSonicAbilities})
-	return ABILITIES :: ({MetalSonicAbilities});
+function MetalSonicData:GetAbilities() : (keyof<typeof(ABILITIES)>)
+	return ABILITIES :: (keyof<typeof(ABILITIES)>);
 end;
 
 
 type ComponentName     = string
-type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
-type AbilityAnimations = "ChargeStart" | "ChargeLoop"
-export type MetalSonicAbilities = "Charge"
+type PrimitiveAnimations = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
+type AbilityAnimations = "ChargeStart" | "ChargeLoop" | "Repair" | "RepairStart" | "RepairLoop" | "RepairEnd"
+
 export type MetalSonicAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 

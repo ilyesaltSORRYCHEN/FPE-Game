@@ -86,15 +86,15 @@ local KolossosInit = {
 		EcsSystems.Flash(character, kolossosWorld:get(kolossosEntity, Data.Charge.Flash) :: Components.FlashComponent)
 	end;
 	["Grab"] = function(characterClassObject : ClientKolossosObject, kolossosWorld : jecs.World, kolossosEntity : jecs.Entity)
-		local grabAnimation = characterClassObject.AnimationTracks.Moveset.Grab.Grab
+		--local grabAnimation = characterClassObject.AnimationTracks.Moveset.Grab.Grab
 		local statemachine  = characterClassObject.StateMachine
 		local root			= characterClassObject.HumanoidRootPart
 		
 		statemachine:Switch("Ability", Data.Grab.State)
 		
-		grabAnimation.Priority = Enum.AnimationPriority.Action
+		--[[grabAnimation.Priority = Enum.AnimationPriority.Action
 		grabAnimation:Play(nil, 5, 0.4)
-		grabAnimation.Looped = false
+		grabAnimation.Looped = false]]
 		AbilityUtils.DashVelocity(root, "Follow Camera", CONFIG.GRAB_SPEED, Data.Grab.State.AbilityDuration, true)
 		EcsSystems.Flash(characterClassObject.Character, kolossosWorld:get(kolossosEntity, Data.Grab.Flash) :: Components.FlashComponent)
 	end,
@@ -120,13 +120,13 @@ function KolossosInit:Init(characterClassObject : ClientKolossosObject, animatio
 	if RunService:IsServer() then 
 		return;
 	end;
-	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("hit"):Connect(function()
+	--[[animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("hit"):Connect(function()
 		---TODO:SPAWN_HITBOX
 	end)
 	
 	animationTracks.Moveset.Grab.Grab:GetMarkerReachedSignal("step"):Connect(function()
 		SoundUtilities.PlaySound(root, KolossosSounds.Movement.Step, true, true)
-	end)
+	end)]]
 
 	characterClassObject.Animate:SetSpeed(CONFIG.ANIMATION_SPEED)
 	characterClassObject.Animate:SetScale(20)

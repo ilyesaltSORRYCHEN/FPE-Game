@@ -33,17 +33,8 @@ local ShadowData = {};
     Sets all component data
 ]]
 function ShadowData.construct(root : BasePart, animationTracks : ShadowAnimationTracks)
-	local Charge = ShadowData.Charge
-
 	ShadowData.Entity = Shadow_ENTITY
 	ShadowData.World  = WORLD
-	
-	WORLD:set(Shadow_ENTITY, Charge.Flash, {
-		FlashCount = 4;
-		WaitBetweenFlash = 0.2;
-		Sound			 = ShadowSounds.Moveset.Charge.Charge;
-		SpeedIncreasePerFlash = 0;
-	} :: Components.FlashComponent)
 end;
 
 --[[

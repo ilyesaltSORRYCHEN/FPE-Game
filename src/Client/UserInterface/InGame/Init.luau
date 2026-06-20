@@ -18,8 +18,6 @@ local Dependencies = script.Parent.Dependencies
 local Viewport = require(Dependencies.Viewport)
 local Abilities = require(Dependencies.Abilities)
 
-local KeybindHandler = require(script.Parent.Parent.Parent.KeybindHandler.KeybindHandler)
-
 function InGame:Init()
 	local Player = Players.LocalPlayer :: Player
 	local Mouse = Player:GetMouse() :: Mouse

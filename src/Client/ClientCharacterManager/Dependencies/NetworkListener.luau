@@ -2,26 +2,21 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players			= game:GetService('Players')
 
-
 local Shared 			= ReplicatedStorage.Shared
 local Types 			= require(Shared.Types)
 
 local Plr	: Player	= Players.LocalPlayer :: Player
 
 local SharedNetwork = require(Shared.BaseNetwork)
-
 local ClientCharacter = require(script.Parent.Parent.Main)
+local TerrorRadiusService = require(ReplicatedStorage.Shared.ClientSystems.TerrorRadiusService.TerrorRadiusService)
 
+--maybe this sucks and should be somewhere else. not sure
 SharedNetwork.Character.packets["Switch Approved"].listen(function(actorInfo)
-	ClientCharacter.new(Plr, actorInfo :: Types.ActorInfo)
-end)
-
-SharedNetwork.Chase.packets.State.listen(function(IsChased)
-
-	if IsChased then
-		print("START CHASE")
-	else
-		print("STOP CHASE")
+	print("Switch Approved received")
+	ClientCharacter.new(Plr, actorInfo)
+	if actorInfo.Type == "Survivor" then
+		TerrorRadiusService:SetExecutioner("CrimsonX")
+		TerrorRadiusService:Start()
 	end
-
 end)

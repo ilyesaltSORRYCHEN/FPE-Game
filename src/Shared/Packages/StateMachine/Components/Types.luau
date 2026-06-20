@@ -1,3 +1,5 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
 export type State = {
 	Name		  : string;
 	Duration  	  : number;
@@ -19,7 +21,7 @@ export type StateMachine = {_duration:number,
 	IsState:(self:StateMachine, StateName:string) -> (),
 	CreateStates: (self: StateMachine, States: {State}, InitialStateName:string) -> (),
 	Update : (self: StateMachine) -> (),
-	OnSwitched : any
+	OnSwitched : Signal.Signal<State>
 }
 
 return 0;

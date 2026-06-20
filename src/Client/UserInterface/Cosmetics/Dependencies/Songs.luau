@@ -1,4 +1,15 @@
+--!strict
+
 local Songs = {}
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.Shared
+local Assets = Shared.Assets
+local Sounds = Assets.Sounds
+
+local MainFolder = script.Parent.Parent
+
+Songs.Current = {}
 
 --[[
 	Shows the Player a Visualization of the Current Song
@@ -8,7 +19,7 @@ local Songs = {}
 	@param Instant boolean? - If the Song Visualization should be shown instantly.
 ]]
 function Songs:Show(Show : boolean, Instant : boolean?)
-	local SongFrame = Shop.Frame:FindFirstChild("Song")
+	local SongFrame = Songs.Frame:FindFirstChild("Song")
 	local Duration : number = Instant and 0 or 1.5
 
 
@@ -47,10 +58,10 @@ end
 
 
 
-function Songs:Update()
-	table.clear(Shop.Songs)
-	for _, Song : Sound in pairs(Sounds.Music.Shop:GetChildren()) do
-		table.insert(Shop.Songs, Song.Name)
+local function Update()
+	table.clear(Songs.Current)
+	for _, Song : Sound in Sounds.Music.Shop:GetChildren() do
+		table.insert(Songs.Current, Song.Name)
 	end
 end
 
@@ -59,9 +70,10 @@ end
 --[[
 	Begins Cycling Songs based on the Current Shopkeeper.
 ]]
-function Songs:Start()
-	local SongFrame = Shop.Frame:FindFirstChild("Song")
-	UpdateSongs()
+function Songs:Start(Menu : ShopMenu)
+	local SongFrame = Menu:FindFirstChild("Song")
+	Update()
+	
 	for i = 1, #Shop.Songs do
 		task.wait(1)
 		local FinalDuration = 0
@@ -93,5 +105,7 @@ function Songs:Start()
 		end
 	end
 end
+
+type ShopMenu = typeof(MainFolder.Shop.Shop)
 
 return Songs

@@ -109,7 +109,7 @@ end;
 
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
-type AbilityAnimations = "MainAttack" | "Laugh" | "Seek" | "BeaconPlace" | "BeaconTeleport" | "FriskyStance"
+type AbilityAnimations = "M1" | "M1_Run" | "Laugh" | "Seek" | "BeaconPlace" | "BeaconTeleport" | "FriskyStance"
 export type CrimsonXAbilities = "MainAttack" | "Laugh" | "Beacon" | "Seek" | "Frisky"
 export type CrimsonXAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 

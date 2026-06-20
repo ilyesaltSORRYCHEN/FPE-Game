@@ -23,21 +23,24 @@ local Utilities = require(UtilFolder.Utilities)
 local ShopFolder = workspace.Map.Shop
 local ShopkeepersFolder = ShopFolder.Shopkeepers
 
-Shopkeepers.Selected = "Wisteria" :: CurrentShopkeepers
-Shopkeepers.Current = {} :: {CurrentShopkeepers}
-Shopkeepers.Available = {} :: {CurrentShopkeepers}
+Shopkeepers.Selected = "Wisteria" :: Current
+Shopkeepers.Current = {} :: {[Current] : {Dialogue : {[DialogueType] : {string}}}}
+Shopkeepers.Available = {} :: {Current}
 
-for _, Shopkeeper in Sounds.SFX.Shopkeepers:GetChildren() do
-	Shopkeepers.Current[Shopkeeper.Name] = {
+for _, Shopkeeper : Model in Sounds.SFX.Shopkeepers:GetChildren() do
+	local Name = Shopkeeper.Name :: Current
+	
+	Shopkeepers.Current[Name] = {
 		Dialogue = {};
 	}
-	table.insert(Shopkeepers.Available, Shopkeeper.Name)
+	table.insert(Shopkeepers.Available, Name)
 	
 	for _, DialogueType : Folder in Shopkeeper:GetChildren() do
-		Shopkeepers.Current[Shopkeeper.Name].Dialogue[DialogueType.Name] = {}
+		local DialogueTypeName = DialogueType.Name :: DialogueType
+		Shopkeepers.Current[Name].Dialogue[DialogueTypeName] = {}
 		
 		for _, Dialogue : Sound in DialogueType:GetChildren() do
-			table.insert(Shopkeepers.Current[Shopkeeper.Name].Dialogue[DialogueType.Name], Dialogue.Name)
+			table.insert(Shopkeepers.Current[Name].Dialogue[DialogueTypeName], Dialogue.Name)
 		end
 	end
 end
@@ -48,16 +51,21 @@ end
 	by the Given Type of Dialogue it can say.
 	@param Type string - The Type of Dialogue the Shopkeeper can say.
 ]]
-function Shopkeepers:Speak(Type : DialogueType)
-	local DialogueType : string? = Type or nil
-
-
+function Shopkeepers.Speak(Type : DialogueType)
+	local DialogueType = Type or nil :: DialogueType?
+	
 	if DialogueType then
-		local CurrentShopkeeper = self.Current
-		local RandomDialogue : DialogueType = Utilities:Randomize(self.Current[CurrentShopkeeper].Dialogue[DialogueType])
-		local DialogueVoice : Sound = Voicelines[CurrentShopkeeper][DialogueType][RandomDialogue] :: Sound
-
-		ChatService:Chat(ShopkeepersFolder[CurrentShopkeeper]:FindFirstChild("DialoguePart"), RandomDialogue)
+		local CurrentShopkeeper = Shopkeepers.Selected
+		local RandomDialogue : DialogueType = Utilities:Randomize(Shopkeepers.Current[CurrentShopkeeper].Dialogue[DialogueType])
+		
+		local ShopkeeperVoiceFolder = Voicelines:FindFirstChild(CurrentShopkeeper) :: Folder
+		local ShopkeeperVoiceType = ShopkeeperVoiceFolder:FindFirstChild(DialogueType) :: Folder
+		local DialogueVoice : Sound = ShopkeeperVoiceType:FindFirstChild(RandomDialogue) :: Sound
+		
+		local ShopkeeperModel = ShopkeepersFolder:FindFirstChild(CurrentShopkeeper) :: Model
+		local DialoguePart = ShopkeeperModel:FindFirstChild("DialoguePart") or ShopkeeperModel:FindFirstChild("Head") :: BasePart
+		
+		ChatService:Chat(DialoguePart, RandomDialogue)
 
 		if DialogueVoice.IsLoaded then
 			DialogueVoice:Play()
@@ -75,10 +83,10 @@ end
 	Updates the Current Shopkeeper shown within the Player's Shop Menu.
 	@param Open boolean - If the Shop Menu is open or not.
 ]]
-function Shopkeepers:Update(Open : boolean)
+function Shopkeepers.Update(Open : boolean)
 	if Open then
-		local NewShopkeeper : Current = Utilities:Randomize(self.Available)
-		self.Selected = NewShopkeeper
+		local NewShopkeeper : Current = Utilities:Randomize(Shopkeepers.Available)
+		Shopkeepers.Selected = NewShopkeeper
 
 		local ShopkeeperRig : Model = ShopkeepersFolder:FindFirstChild(NewShopkeeper) :: Model
 		ShopkeeperRig:PivotTo(ShopFolder.Origin.CFrame)

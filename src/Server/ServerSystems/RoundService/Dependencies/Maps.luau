@@ -97,7 +97,12 @@ function MapsService:New()
 							local SpawnLocations = Spawns:GetChildren()
 							local RandomSpawn = Utilities:Randomize(SpawnLocations) :: BasePart
 							local Root = PlayingCharacter:FindFirstChild("HumanoidRootPart") :: BasePart
+							Root.Anchored = true
 							Root.CFrame = RandomSpawn.CFrame * CFrame.new(0, 2, 0)
+							
+							task.delay(1, function()
+								Root.Anchored = false
+							end)
 						end
 					end
 				end

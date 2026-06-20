@@ -2,7 +2,10 @@
 local ReplicatedStorage  = game:GetService('ReplicatedStorage')
 local ServerScriptService  = game:GetService('ServerScriptService')
 
-local MetalSonicFolder	 = ReplicatedStorage.Shared.Characters.Survivors.MetalSonic
+local Shared = ReplicatedStorage.Shared
+
+local MetalSonicFolder	 = Shared.Characters.Survivors.MetalSonic
+local jecs = require(Shared.Packages.Jecs.jecs)
 local ServerTypes		 = require(ServerScriptService.Server.Types)
 
 local MetalSonic = {}
@@ -17,5 +20,13 @@ MetalSonic.Data = {
 
 	}
 } :: ServerTypes.DefaultCharacterData
+
+function MetalSonic.Init(CharacterWorld: jecs.World)
+	local MetalSonicXEntity = CharacterWorld:entity()
+	
+	
+	
+	return MetalSonicXEntity
+end
 
 return MetalSonic

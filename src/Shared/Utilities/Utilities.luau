@@ -116,27 +116,27 @@ function Utilities.DisconnectConnections(Connections: { RBXScriptConnection })
 	end
 end
 
-function Utilities:NewMultiplier(Character : Model, Type : "Speed" | "FieldOfView", Name : string, Amount : number?, Duration : number?) : NumberValue
-	local MultipliersFolder = Character:FindFirstChild("Multipliers")
-	local MultiplierType = MultipliersFolder:FindFirstChild(Type)
-	local ExistingMultiplier = MultiplierType:FindFirstChild(Name) :: NumberValue
+-- function Utilities:NewMultiplier(Character : Model, Type : "Speed" | "FieldOfView", Name : string, Amount : number?, Duration : number?) : NumberValue
+-- 	local MultipliersFolder = Character:FindFirstChild("Multipliers")
+-- 	local MultiplierType = MultipliersFolder:FindFirstChild(Type)
+-- 	local ExistingMultiplier = MultiplierType:FindFirstChild(Name) :: NumberValue
 	
-	if not ExistingMultiplier then
-		ExistingMultiplier = Instance.new("NumberValue")
-		ExistingMultiplier.Name = Name
-		ExistingMultiplier.Parent = MultiplierType
-	end
+-- 	if not ExistingMultiplier then
+-- 		ExistingMultiplier = Instance.new("NumberValue")
+-- 		ExistingMultiplier.Name = Name
+-- 		ExistingMultiplier.Parent = MultiplierType
+-- 	end
 	
-	ExistingMultiplier.Value = Amount or 1
+-- 	ExistingMultiplier.Value = Amount or 1
 	
-	if Duration then
-		task.delay(Duration, function()
-			ExistingMultiplier:Destroy()
-		end)
-	end
+-- 	if Duration then
+-- 		task.delay(Duration, function()
+-- 			ExistingMultiplier:Destroy()
+-- 		end)
+-- 	end
 	
-	return ExistingMultiplier
-end
+-- 	return ExistingMultiplier
+-- end
 
 --[[function Utilities:Indicate(Type)
 	local Player = Players.LocalPlayer

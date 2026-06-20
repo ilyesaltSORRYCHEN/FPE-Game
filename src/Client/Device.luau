@@ -24,8 +24,8 @@ function Device:Init()
 	Device.CurrentDevice = InputTypes[UserInputService:GetLastInputType().Name]
 	
 	UserInputService.LastInputTypeChanged:Connect(function(LastInput)
-		if LastInput == Enum.UserInputType.Touch and UserInputService.GamepadEnabled then
-			LastInput = Enum.UserInputType.Gamepad1
+		if LastInput == Enum.UserInputType.Touch then
+			LastInput = Enum.UserInputType[UserInputService.GamepadEnabled and "Gamepad1" or "Touch"]
 		end
 		
 		local UpdatedDevice = PlatformTypes[LastInput.Name]

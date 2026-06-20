@@ -31,7 +31,7 @@ function Settings:Init()
 	
 	local MainUI = PlayerGui:WaitForChild("MainUI", 15) :: typeof(PlayerGui.MainUI)
 	
-	local Frame = MainUI:WaitForChild("Selection") :: typeof(MainUI.Selection)
+	local Frame = MainUI:WaitForChild("Settings") :: typeof(MainUI.Settings)
 	Frame.Visible = false
 	
 	Settings.Frame = Frame
@@ -59,16 +59,19 @@ function Settings:Init()
 	
 	
 	local SettingsButton = Icon.new()
+	Settings.UIButton = SettingsButton
+	
 	SettingsButton:setOrder(2)
 	SettingsButton:setLabel("Settings")
 	SettingsButton:oneClick(true)
 	SettingsButton:bindEvent("deselected", Settings.OpenMenu)
-	
+	SettingsButton:setEnabled(false)
 	
 	Frame.Buttons.Return.MouseButton1Click:Connect(Return)
-	
-	
-	
+end
+
+function Settings.EnableButton(Bool : boolean)
+	Settings.UIButton:setEnabled(Bool)
 end
 
 

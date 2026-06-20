@@ -17,14 +17,21 @@ const MAX_INTERP_DELAY = 0.1
 
 local HurtboxService = {}
 
-local HurtboxFolder = workspace:WaitForChild("HurtboxFolder")
+local HurtboxId = 0
 
-local HurtboxToHurtboxData: {[BasePart]: HurtboxTypes.HurtboxData} = {}
+local MainHurtboxFolder = workspace:WaitForChild("HurtboxFolder")
+
+local HurtboxIdToHurtboxObject: {[number]: HurtboxObject} = {}
 
 local OriginPartToEntity: {[BasePart]: Chrono.Entity} = {}
 
-local function UpdateHurtbox(Hurtbox: BasePart, Attacker: Types.ClientData?)
-    local data = HurtboxToHurtboxData[Hurtbox]
+type HurtboxObject = {
+    Hurtbox: BasePart,
+    HurtboxData: HurtboxTypes.HurtboxData,
+    HurtboxFolder: Folder
+}
+
+local function UpdateHurtbox(hurtPart: BasePart, data: HurtboxTypes.HurtboxData, attacker: Types.ClientData?)
     local originPart = data.OriginPart
 
     local originCFrame: CFrame = originPart.CFrame
@@ -32,9 +39,9 @@ local function UpdateHurtbox(Hurtbox: BasePart, Attacker: Types.ClientData?)
 
     -- Change the origin CFrame to be in favour of the attacker's if the origin part is a player's hurtbox
     local defenderEntity = OriginPartToEntity[originPart]
-    if Attacker and defenderEntity then
-        local latency = math.clamp(workspace:GetServerTimeNow() - Attacker.ClientSendTime, 0, MAX_LATENCY)
-        local interpDelay = math.clamp(Attacker.InterpolationDelay, 0, MAX_INTERP_DELAY)
+    if attacker and defenderEntity then
+        local latency = math.clamp(workspace:GetServerTimeNow() - attacker.ClientSendTime, 0, MAX_LATENCY)
+        local interpDelay = math.clamp(attacker.InterpolationDelay, 0, MAX_INTERP_DELAY)
 
         local totalDelay = latency + interpDelay
 
@@ -42,15 +49,15 @@ local function UpdateHurtbox(Hurtbox: BasePart, Attacker: Types.ClientData?)
     end
 
     local newCF = originCFrame * offset
-    Hurtbox.CFrame = newCF
+    hurtPart.CFrame = newCF
 end
 
-function HurtboxService:AddPlayerHurtbox(Character: Model, ChronoPlayerEntity: Chrono.Entity, CFrameOffset: CFrame?, Size: Vector3?)
+function HurtboxService:AddPlayerHurtbox(Character: Model, ChronoPlayerEntity: Chrono.Entity, CFrameOffset: CFrame?, Size: Vector3?): number
     local originPart = Character.PrimaryPart :: BasePart
     
     if OriginPartToEntity[originPart] then
         warn(`Tried to add a second player hitbox to {Character.Name}`)
-        return
+        return -1
     end
 
     OriginPartToEntity[originPart] = ChronoPlayerEntity;
@@ -61,7 +68,7 @@ function HurtboxService:AddPlayerHurtbox(Character: Model, ChronoPlayerEntity: C
 
     local size = Size or Character:GetExtentsSize() -- If no size provided, just use the model's size
 
-    HurtboxService:Add({
+    return HurtboxService:Add({
         OriginPart = originPart,
         Size = size,
         CFrameOffset = CFrameOffset,
@@ -69,56 +76,110 @@ function HurtboxService:AddPlayerHurtbox(Character: Model, ChronoPlayerEntity: C
     })
 end
 
-function HurtboxService:Add(HurtboxData: HurtboxTypes.HurtboxData): BasePart
+function HurtboxService:Add(HurtboxData: HurtboxTypes.HurtboxData): number
+    local currentHurtboxId = HurtboxId
+
+    -- Create the hurtbox part
     local hurtPart = Instance.new("Part")
     hurtPart.Transparency = .5
     hurtPart.Color = Color3.new(1,0,0)
     hurtPart.Anchored = true
     hurtPart.Size = HurtboxData.Size
     hurtPart.Shape = HurtboxData.PartType
+    hurtPart.Name = tostring(currentHurtboxId)
     hurtPart.CanCollide = false
-    hurtPart.Parent = HurtboxFolder
 
-    HurtboxToHurtboxData[hurtPart] = HurtboxData
+    local hurtPartCopies: {BasePart} = {}
+
+    -- Place copies of this character's hurtbox part to every other character's hurtbox folder (except this one's character folder which we haven't created yet)
+    for _, folder in MainHurtboxFolder:GetChildren() :: {Folder} do
+        local clone = hurtPart:Clone()
+        table.insert(hurtPartCopies, clone)
+        clone.Parent = folder
+    end
+
+    -- Create hurtbox folder for this character
+    local hurtboxFolder = Instance.new("Folder")
+    hurtboxFolder.Name = tostring(currentHurtboxId)
+    hurtboxFolder.Parent = MainHurtboxFolder
+
+    -- Place other character's hurtboxes into this character's hurtbox folder
+    for _, obj in HurtboxIdToHurtboxObject do
+        obj.Hurtbox:Clone().Parent = hurtboxFolder
+    end
+
 
     HurtboxData.OriginPart.Destroying:Connect(function()
+        -- Set ts to nil
+        HurtboxIdToHurtboxObject[currentHurtboxId] = nil
+
+        -- Delete the hurtbox copies from other character folders
+        for _, clone in hurtPartCopies do
+            clone:Destroy()
+        end
+
+        -- Delete the character folder along with the hurtbox parts of other characters inside it
+        hurtboxFolder:Destroy()
+
+        -- Delete hurtbox part
         hurtPart:Destroy()
-        HurtboxToHurtboxData[hurtPart] = nil
     end)
 
-    return hurtPart
+    local hurtboxObject: HurtboxObject = {
+        Hurtbox = hurtPart,
+        HurtboxData = HurtboxData,
+        HurtboxFolder = hurtboxFolder
+    }
+
+    HurtboxIdToHurtboxObject[currentHurtboxId] = hurtboxObject
+
+    HurtboxId += 1
+    return currentHurtboxId
 end
 
-function HurtboxService:Update(AttackerLagData: Types.ClientData?, Hurtbox: BasePart?)
-    if Hurtbox then
-        UpdateHurtbox(Hurtbox, AttackerLagData)
+function HurtboxService:Update(AttackerHurtboxId: number, AttackerLagData: Types.ClientData?)
+
+    local object = HurtboxIdToHurtboxObject[AttackerHurtboxId]
+    if not object then
+        warn(`The attacker hurtbox id {AttackerHurtboxId} doesn't have a corresponding hurtbox object, meaning it already got destroyed`)
         return
     end
 
-    for hurtBox, hurtboxData in HurtboxToHurtboxData do
-        UpdateHurtbox(hurtBox, AttackerLagData)
+    for _, part in object.HurtboxFolder:GetChildren() :: {BasePart} do
+        UpdateHurtbox(part, HurtboxIdToHurtboxObject[tonumber(part.Name) :: number].HurtboxData, AttackerLagData)
     end
 
 end
 
-function HurtboxService.GetOriginPartFromHurtbox(hurtbox: BasePart): BasePart?
-    local data = HurtboxToHurtboxData[hurtbox]
-    if not data then return nil end
-    return data.OriginPart
-end
-
 function HurtboxService.GetModelFromHurtbox(hurtBox: BasePart): Model?
-    local origin = HurtboxService.GetOriginPartFromHurtbox(hurtBox)
-    if not origin then return nil end
+    local hId = tonumber(hurtBox.Name)
+    if not hId then
+        return nil
+    end
+    local origin = HurtboxIdToHurtboxObject[hId].HurtboxData.OriginPart
     return origin:FindFirstAncestorOfClass("Model")
 end
 
-HurtboxService.HurtboxFolder = HurtboxFolder :: Folder
+local paramsCache: {[number]: OverlapParams} = {}
 
-local params = OverlapParams.new()
-params.FilterDescendantsInstances = {HurtboxFolder}
-params.FilterType = Enum.RaycastFilterType.Include
+function HurtboxService.GetOverlapParamsFromId(hurtboxId: number): OverlapParams
+    local cached = paramsCache[hurtboxId]
+    if cached then
+        return cached
+    end
 
-HurtboxService.HurtboxParams = params
+    local obj = HurtboxIdToHurtboxObject[hurtboxId]
+    if not obj then
+        warn(`The hurtbox id {hurtboxId} doesn't have a corresponding hurtbox object, meaning it already got destroyed`)
+        return nil :: any
+    end
+
+    local params = OverlapParams.new()
+    params.FilterType = Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances = {obj.HurtboxFolder}
+    paramsCache[hurtboxId] = params
+
+    return params
+end
 
 return HurtboxService

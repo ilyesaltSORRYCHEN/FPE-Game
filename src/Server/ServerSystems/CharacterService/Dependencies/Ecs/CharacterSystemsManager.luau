@@ -28,7 +28,7 @@ function Manager.RegisterInitSystem<T>(Component: jecs.Component<T>)
     return callback
 end
 
-function Manager.Init(CharacterWorld: jecs.World, Entity: jecs.Entity)
+function Manager.InitSystems(CharacterWorld: jecs.World, Entity: jecs.Entity)
     for _, system: System<any> in InitSystems do
         local component = system.Component
         local data = CharacterWorld:get(Entity, component)

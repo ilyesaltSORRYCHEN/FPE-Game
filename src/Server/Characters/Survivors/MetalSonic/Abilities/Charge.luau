@@ -32,7 +32,7 @@ Network.packets.Charge.listen(function(Data, Player)
 	local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local Torso = Character:FindFirstChild("Torso")
 	
-	SoundUtilities.PlaySound(RootPart, ChargeSounds.Start, true)
+	SoundUtilities.PlaySound(RootPart, ChargeSounds.Charging, true)
 	
 	TweenService:Create(Torso.SurfaceAppearance, TweenInfo.new(1.5), {
 		EmissiveStrength = 10;

@@ -1,7 +1,6 @@
 --!strict
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local ServerScriptServ  = game:GetService('ServerScriptService')
-local Players			= game:GetService('Players')
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -14,9 +13,8 @@ local Dependencies		= script.Parent.Dependencies
 
 local SharedCharacters = Shared.Characters
 
-require(ReplicatedStorage.Shared.Utilities.GeneralFx)
-
 ---local CharacterUtils	= require(Dependencies.CharacterServiceUtils)
+local CharacterManager = require(script.Parent.CharacterManager)
 local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Entity = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Entity)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
@@ -42,25 +40,12 @@ local CharacterService_ServerDefaultStates = require(Dependencies.ServerDefaultS
 ---Constants
 const BLACKLISTED_CHARACTERS = CharacterConfig.BLACKLISTED_CHARACTERS
 const INITIAL_STATE  = `Idle`
-const CHARACTER_WORLD = jecs.world()
 
-local CharacterService = {
-	_activecharacterinstances = {
-		
-	} :: {[number] : ServerTypes.RuntimeCharacterObject};
-	
-}
+const CHARACTER_WORLD = CharacterManager.GetWorld()
+
+local CharacterService = {}
 
 CharacterService.__index = CharacterService
-
---[[
-	Function used to pull a character data object,
-	The solver thinks the Characters table doesn't support dynamic indexing, so we have to
-	do this.
-]]
-local function getCharacter(characters: any, name: keyof<typeof(Characters)>) : {[any] : any, init: (jecs.World) -> (jecs.Entity), GetStates: () -> ({StateMachineTypes.State}), GetData: () -> (ServerTypes.DefaultCharacterData), GetAbilityModules: () -> ({ModuleScript})}
-    return characters[name]
-end
 
 --[[
 	Switches to a different character.
@@ -76,12 +61,12 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		return nil;
 	end;
 	
-	if CharacterService._activecharacterinstances[Player.UserId] then
-		CharacterService.Destroy(CharacterService._activecharacterinstances[Player.UserId])
-		CharacterService._activecharacterinstances[Player.UserId] = nil
+	if CharacterManager._activeCharacterInstances[Player.UserId] then
+		CharacterManager._activeCharacterInstances[Player.UserId]:Destroy()
+		CharacterManager._activeCharacterInstances[Player.UserId] = nil
 	end
 	
-	local ActorClass = getCharacter(Characters, CharacterName)
+	local ActorClass = Characters[CharacterName] :: ServerTypes.DefaultCharacter
 	
 	local Data : ServerTypes.DefaultCharacterData = ActorClass.Data or (ActorClass.GetData and ActorClass.GetData()) -- gonna eventually replace this with just ActorClass.GetData()
 	assert(Data, `No data field for the actor {CharacterName}`)
@@ -103,7 +88,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	Entity.SetNetworkOwner(ChronoPlayerEntity, Player)
 	
 	-- Add the player's hurtbox (to be used for lag comepensation)
-	HurtboxService:AddPlayerHurtbox(NewCharacter, ChronoPlayerEntity)
+	CharacterInstance._hurtboxId = HurtboxService:AddPlayerHurtbox(NewCharacter, ChronoPlayerEntity)
 
 	-- Construct Janitor
 	local Janitor = Janitor.new()
@@ -122,15 +107,15 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	
 
 	-- Initliaze the state machine
-	local Statemachine: StateMachineTypes.StateMachine = StateMachine.new()
-	
+	local statemachine: StateMachineTypes.StateMachine = StateMachine.new()
+
 	if ActorClass.GetStates then 
-		Statemachine:CreateStates(ActorClass.GetStates(), INITIAL_STATE)
+		statemachine:CreateStates(ActorClass.GetStates(), INITIAL_STATE)
 	else 
-		Statemachine:CreateStates(CharacterService_ServerDefaultStates.GetStates(Statemachine, NewCharacter) , INITIAL_STATE)
+		statemachine:CreateStates(CharacterService_ServerDefaultStates.GetStates(statemachine, NewCharacter) , INITIAL_STATE)
 	end;
 
-	CharacterInstance.StateMachine = Statemachine
+	CharacterInstance.StateMachine = statemachine
 	
 	-- Initialize cooldown table (AbilityName -> Time when ability can be reused)
 	local Cooldowns: {[string]: number} = {}
@@ -139,14 +124,14 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	
 	-- Initialize actor ecs entity
 	local actorEntity
-	if ActorClass.init then
-		actorEntity = ActorClass.init(CHARACTER_WORLD) :: jecs.Entity
+	if ActorClass.InitActor then
+		actorEntity = ActorClass.InitActor(CHARACTER_WORLD) :: jecs.Entity
 
 		CHARACTER_WORLD:set(actorEntity, ServerComponents.CharacterObject, CharacterInstance) -- Add extra component for all actors
 
-		CharacterSystemsManager.Init(CHARACTER_WORLD, actorEntity)
+		CharacterSystemsManager.InitSystems(CHARACTER_WORLD, actorEntity)
 	else
-		warn(`No actor constructor (.init) exists for {CharacterName}`)
+		warn(`No actor constructor (.InitActor) exists for {CharacterName}`)
 	end
 
 	-- Set the actor ecs entity
@@ -158,13 +143,13 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		for _, v in modules do
 			if not v:IsA("ModuleScript") then continue end;
 
-			local abilityModule = require(v) :: {init: (ServerTypes.RuntimeCharacterObject) -> ()}
+			local abilityModule = require(v) :: {InitAbility: (ServerTypes.RuntimeCharacterObject) -> ()}
 			if typeof(abilityModule) ~= "table" then continue end;
 			
-			if abilityModule.init then
-				abilityModule.init(CharacterInstance)
+			if abilityModule.InitAbility then
+				abilityModule.InitAbility(CharacterInstance)
 			else
-				warn(`No ability constructor (.init) exists for {abilityModule.Name}`)
+				warn(`No ability constructor (.InitAbility) exists for {v.Name}`)
 			end
 		end
 	else
@@ -186,18 +171,19 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	
 	local Hum : Humanoid = NewCharacter:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 	
-	local Config = require(SharedCharacters[`{Data.Type}s`][CharacterName].Dependencies[`{CharacterName}.Config`]) :: Types.CharacterConfig
+	local Config = require((SharedCharacters :: any)[`{Data.Type}s`][CharacterName].Dependencies[`{CharacterName}.Config`]) :: Types.CharacterConfig
 	
 	Hum.JumpPower = Config.JUMP_POWER or 70
 	Hum:SetAttribute("BaseJump", Config.JUMP_POWER)
 	Hum:SetAttribute("BaseSpeed", Config.WALK_SPEED)
 	
 	-- Start the main loop
-	Janitor:Add(RunService.Heartbeat:Connect(function(dt: number)
-		(StateMachine :: StateMachineTypes.StateMachine):Update()
-	end))
+	local conn = RunService.Heartbeat:Connect(function(dt: number)
+		statemachine:Update()
+	end)
+	Janitor:Add(conn)
 
-	CharacterService._activecharacterinstances[Player.UserId] = CharacterInstance
+	CharacterManager._activeCharacterInstances[Player.UserId] = CharacterInstance
 
 	local self = setmetatable(CharacterInstance, CharacterService) :: (ServerTypes.RuntimeCharacterObject)
 
@@ -234,9 +220,6 @@ function CharacterService.SetNetworkOwner(self: ServerTypes.RuntimeCharacterObje
 	Entity.SetNetworkOwner(chronoEntity, Player)
 end
 
-function CharacterService.GetWorld(): jecs.World
-	return CHARACTER_WORLD
-end
 
 --[[
 	@within CharacterService
@@ -248,45 +231,5 @@ function CharacterService.ApplyEffect(Victim : Player | ServerTypes.RuntimeChara
 
 
 end;
-
-
---[[
-	Returns the players' character instance.
-	@param Player Player The player.
-	@return RuntimeCharacterObject	
-]]
-function CharacterService:GetCharacterFromPlayer(Player: Player) : (ServerTypes.RuntimeCharacterObject?)
-	return self._activecharacterinstances[Player.UserId] :: (ServerTypes.RuntimeCharacterObject?);
-end;
-
-
---[[
-	Returns the character model's character instance.
-	@param Player Player The player.
-	@return RuntimeCharacterObject	
-]]
-function CharacterService:GetCharacterFromCharacterModel(CharacterModel: Model) : (ServerTypes.RuntimeCharacterObject?)
-	local plr = Players:GetPlayerFromCharacter(CharacterModel)
-	if not plr then return nil end
-	return self._activecharacterinstances[plr.UserId] :: (ServerTypes.RuntimeCharacterObject?);
-end;
-
---[[
-	Returns the character's player.
-	@param Player RuntimeCharacterObject The Character.
-	@return RuntimeCharacterObject	
-]]
-function CharacterService:GetPlayerFromCharacter(Character: ServerTypes.RuntimeCharacterObject) : (ServerTypes.RuntimeCharacterObject?)
-	return self._activecharacterinstances[Players:GetPlayerFromCharacter(Character.Character)] :: (ServerTypes.RuntimeCharacterObject?);
-end;
-
-function CharacterService:Init()
-	RunService.Heartbeat:Connect(function(dt: number)
-		CharacterSystemsManager.Update(CHARACTER_WORLD, dt)
-	end)
-end
-
-export type CharacterService = typeof(CharacterService)
-
 
 return CharacterService

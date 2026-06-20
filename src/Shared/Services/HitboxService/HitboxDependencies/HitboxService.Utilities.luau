@@ -43,7 +43,7 @@ function HitboxServiceUtils.VisualizeHitbox(Origin: CFrame, HitboxParams: any, H
 		local posOffset = (HitboxData :: Types.HitboxData<HitboxEnum.Sphere>).PositionOffset
 		local radius = (HitboxData :: Types.HitboxData<HitboxEnum.Sphere>).Radius
 
-		cframe = Origin * CFrame.new(posOffset)
+		cframe = Origin + posOffset
 		size = Vector3.new(radius, radius, radius)
 	end
 

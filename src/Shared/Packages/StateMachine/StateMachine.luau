@@ -85,7 +85,6 @@ function StateMachines.CreateStates(self : Types.StateMachine, States: {State}, 
 	end;
 	self._starttime   = workspace:GetServerTimeNow()
 	
-	
 	self.CurrentState = if InitialStateName then self.States[InitialStateName].Name else nil
 end;
 
@@ -105,7 +104,7 @@ end;
 	Switch the statemachines state. Varargs are arguments that will be passed to the next states Started() function
 	@param Next_State_Name - The name of the next state.
 ]]
-function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ExtraData: any): (boolean)
+function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ExtraData: any?): (boolean)
 	local Next_State:State 	  		= self.States[Next_State_Name]
 	if not Next_State then print(`No state named {Next_State}`); return false; end
 
@@ -113,17 +112,18 @@ function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: 
 	local Old_State		 :State 		 = self.States[Old_State_Name] :: State
 	
 	
-	local valid : boolean 
-	if Next_State.Enter then
-		valid = Next_State.Enter(Old_State :: State, ExtraData) 
-	end
+	local valid : boolean
+	local GivenData = ExtraData or nil
 	
+	if Next_State.Enter then
+		valid = Next_State.Enter(Old_State :: State, GivenData) 
+	end
 	if valid then 
 		local exitFunc = self.States[self.CurrentState].Exited
 		if exitFunc then
 			exitFunc(Next_State)
 		end
-		
+
 		self.CurrentState = Next_State.Name
 		self._duration 	  = Next_State.Duration
 		
@@ -131,7 +131,7 @@ function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: 
 		
 		self.OnSwitched:Fire(Next_State)
 		if Next_State.Started then
-			Next_State.Started(ExtraData)
+			Next_State.Started(GivenData)
 		end
 	else 
 		self.CurrentState = Old_State_Name
@@ -146,9 +146,8 @@ end;
 ]]
 function StateMachines.Update(self: Types.StateMachine)
 	
-	if self._duration == 0 then return end 
+	if self._duration == 0 then return end
 	if self.CurrentState == nil then return end
-	
 	
 	local ActualNow = workspace:GetServerTimeNow() 
 	local Elapsed   = ActualNow - self._starttime 
@@ -156,9 +155,7 @@ function StateMachines.Update(self: Types.StateMachine)
 		local Current_State:State = self.States[self.CurrentState]
 		
 		if Current_State.Completed then 
-			Current_State.Completed() 
-		-- else 
-		-- 	self:Switch(self.CurrentState)
+			Current_State.Completed()
 		end;
 	end;
 	

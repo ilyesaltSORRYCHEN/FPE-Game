@@ -3,10 +3,10 @@ export type GoalType = "number" | "UDim2" | "CFrame" | "Color"
 export type DirectionType = "Left" | "Right"
 export type EasingStyle = "Linear" | "Quad"
 export type TweenTable = {
-	Duration : number;
+	Duration : number?;
 	Repeat : boolean?;
 	Reverse : boolean?;
-	EasingStyle : (EasingStyle);
+	EasingStyle : EasingStyle?;
 }
 
 local Tweens = {}
@@ -26,7 +26,7 @@ local Sounds = Assets.Sounds
 function Tweens.Default(Instance : (any?), Property : (PropertyType), Goal : (GoalType), TweenDataParams : (TweenTable)) : (Tween)
 	local TweenData = {
 		["EasingStyle"] = TweenDataParams.EasingStyle or "Quad";
-		["Duration"] = TweenDataParams.Duration;
+		["Duration"] = TweenDataParams.Duration or 1;
 		["Repeat"] = TweenDataParams.Repeat and -1 or 0;
 		["Reverse"] = TweenDataParams.Reverse or false;
 	}

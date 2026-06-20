@@ -19,8 +19,7 @@ function CmdServiceInit:Init()
 		
 		if Instruction == "Toggle" then
 			workspace:SetAttribute("Enabled", not workspace:GetAttribute("Enabled"))
-			
-		elseif Instruction == "Skip" then
+		elseif Instruction == "Skip" and not RoundService.SkipDisabled then
 			RoundService.CurrentTime = 0
 		elseif Instruction == "SkipSelection" then
 			workspace:SetAttribute("SkipSelection", not workspace:GetAttribute("SkipSelection"))

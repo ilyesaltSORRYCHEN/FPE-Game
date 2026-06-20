@@ -6,8 +6,8 @@ local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
 local Components = {}
 
 Components.CharacterObject = jecs.component() :: jecs.Component<ServerTypes.RuntimeCharacterObject>
-
 Components.Pet = jecs.component() :: PetComponent
+Components.LaughMeter = jecs.component() :: LaughMeterComponent
 
 export type Pet = {
     PetModel: Model,
@@ -16,7 +16,11 @@ export type Pet = {
     BobbingSpeed: number?,
     BobbingRange: number?
 }
-
 export type PetComponent = jecs.Component<Pet>
+
+export type LaughMeter = {
+    CurrentAmount: number,
+}
+export type LaughMeterComponent = jecs.Component<LaughMeter>
 
 return Components

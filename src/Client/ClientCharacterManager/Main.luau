@@ -20,6 +20,7 @@ type CharacterConnectionHolder = {
 ---Services
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 ---local Players			= game:GetService('Players')
 
 
@@ -37,7 +38,10 @@ local UserInterface	= Client.UserInterface
 
 local Holder = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Holder)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
-local InGameUI 			= require(UserInterface.InGame.Init)
+local MultiplierService = require(ReplicatedStorage.Shared.Services.MultiplierService.MultiplierService)
+
+local InGameUI = require(UserInterface.InGame.Init)
+local Settings = require(UserInterface.Settings.Init)
 
 
 local Types		     = require("../ClientCharacterManager/ClientCharacterTypes")
@@ -139,13 +143,25 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
 	local MovementTracks	   = Tracks.Movement 
 	local Statemachine = Statemachine.new()
-	local ActorMultipliers = Multipliers.Start(Character:FindFirstChild("Multipliers") :: Folder) :: RBXScriptConnection
+	--local ActorMultipliers = Multipliers.Start(Character:FindFirstChild("Multipliers") :: Folder) :: RBXScriptConnection
+
+	local actorMultipliers = {      -- by memes
+		Speed = MultiplierService.new(Humanoid:GetAttribute("BaseSpeed") :: number? or StarterPlayer.CharacterWalkSpeed, function(newValue: number)
+			Humanoid.WalkSpeed = newValue
+		end),
+
+		FieldOfView = MultiplierService.new(Cam:GetAttribute("BaseFOV") :: number? or 70, function(newValue: number)
+			Cam.FieldOfView = newValue
+		end)
+	}
+
+	CharacterObject.ActorMultipliers = actorMultipliers
 
 	---Passing states to the machine
 	if ActorInit.GetStates then 
 		Statemachine:CreateStates(ActorInit.GetStates(), INITIAL_STATE)
 	else 
-		Statemachine:CreateStates(DEFAULT_STATES.GetStates(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character :: Model, MovementTracks :: {[any] : any}) :: any, INITIAL_STATE)
+		Statemachine:CreateStates(DEFAULT_STATES.GetStates(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character :: Model, MovementTracks :: {[any] : any}, actorMultipliers) :: any, INITIAL_STATE)
 	end;
 	
 	
@@ -169,6 +185,7 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	end;
 	
 	InGameUI.Update(true, InputTrackObjects)
+	Settings.EnableButton(true)
 
 	---Setting table references
 	CharacterObject.StateMachine = Statemachine :: SharedTypes.StateMachine<string>
@@ -198,15 +215,19 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	local MovementSounds = Sounds:FindFirstChild("Movement") :: any
 	local Footsteps = MovementSounds:FindFirstChild("Footsteps") or MovementSounds:FindFirstChild("Step") :: Folder
 	
-	
-	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character, {
-		Run = MovementTracks.Run :: AnimationTrack}, MovementSounds:FindFirstChild("RunFootsteps") or Footsteps, {
-		Stats = {
-			Speed = ActorConfig.WALK_SPEED or Humanoid.WalkSpeed;
-			SprintSpeed = ActorConfig.RUN_SPEED or 50;
-			AnimationSpeed = type(ActorConfig.ANIMATION_SPEED) == "table" and ActorConfig.ANIMATION_SPEED.RUN or type(ActorConfig.ANIMATION_SPEED) == "number" and ActorConfig.ANIMATION_SPEED or 1;
-		}
-	})
+	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character, 
+		{
+			Run = MovementTracks.Run :: AnimationTrack
+		}, 
+		MovementSounds:FindFirstChild("RunFootsteps") or Footsteps, 
+		{
+			Stats = {
+				Speed = ActorConfig.WALK_SPEED or Humanoid.WalkSpeed;
+				SprintSpeed = ActorConfig.RUN_SPEED or 50;
+				AnimationSpeed = type(ActorConfig.ANIMATION_SPEED) == "table" and ActorConfig.ANIMATION_SPEED.RUN or type(ActorConfig.ANIMATION_SPEED) == "number" and ActorConfig.ANIMATION_SPEED or 1;
+			}
+		}, 
+		actorMultipliers)
 	
 	for _, StepMarker in {"Step", "step"} do
 		Tracks.Movement.Walk:GetMarkerReachedSignal(StepMarker):Connect(function()
@@ -234,6 +255,8 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	local _characterEvents = Janitor:Add(MainClass.SetupCharConnections())
 	
 	Player.CharacterRemoving:Once(function()
+		table.clear(InputTrackObjects)
+		Settings.EnableButton(false)
 		MainClass.Destroy()
 		Utilities.DisconnectConnections(ActorConnections)
 		ActorMultipliers:Disconnect()

@@ -7,13 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService('UserInputService')
 
 local Shared 	= ReplicatedStorage.Shared
+local UtilFolder = Shared.Utilities
+local Packages = Shared.Packages
+local Services = Shared.Services
 
-local KeybindService = require(Shared.Services.KeybindService.KeybindService)
 local Network		= require(Shared.BaseNetwork)
-
-local SoundUtils	 = require(Shared.Utilities.SoundUtilities)
-local Utilities		 = require(Shared.Utilities.Utilities)
 local SharedTypes	 = require(Shared.Types)
+
+local KeybindService = require(Services.KeybindService.KeybindService)
+local Utilities		 = require(UtilFolder.Utilities)
 
 local MovementHandler = {}
 
@@ -27,56 +29,62 @@ end
 function MovementHandler.SprintHandler(
 	StateMachine			: SharedTypes.StateMachine<"Idle" | "Ability">, 
 	Character				: Model, 
-	Animations : {
-		Run : AnimationTrack
-	},
+	Animations              : { Run : AnimationTrack },
 	FootstepSounds 			: Folder | Sound,
-	Data : {[any] : any}) : ({[number] : RBXScriptConnection})
-	
+	Data                    : {[any] : any},
+	actorMultipliers        : SharedTypes.CharacterActorMultipliers)
+
 	Animations.Run.Priority = Enum.AnimationPriority.Action2
-	local Connections: {[number] : RBXScriptConnection} = {}
+	
+	local Connections: {RBXScriptConnection} = {}
 
 	local Hum		: Humanoid	    = Character:WaitForChild("Humanoid") :: Humanoid
 	local Root		: BasePart      = Character:WaitForChild("HumanoidRootPart")						   :: BasePart
 	local Animator  : Animator?  	= Hum:FindFirstChildWhichIsA("Animator")	   :: Animator
 	local MovementStats = Data.Stats :: {Speed : number, SprintSpeed : number, AnimationSpeed : number}
 	
-	local SprintFOVMultiplier = Utilities:NewMultiplier(Character, "FieldOfView", "Sprint", 1)
-	local SprintSpeedMultiplier = Utilities:NewMultiplier(Character, "Speed", "Sprint", 1)
-	local EstimatedSprintSpeed = MovementStats.SprintSpeed / MovementStats.Speed
+	--local SprintFOVMultiplier = Utilities:NewMultiplier(Character, "FieldOfView", "Sprint", 1)
+
+	local speedMultipliers = actorMultipliers.Speed
+	speedMultipliers:AddMultiplier("Sprint", 1)
 	
+	local fovMultipliers = actorMultipliers.FieldOfView
+	fovMultipliers:AddMultiplier("Sprint", 1)
+
 	for _, Step : "Step" | "step" in {"Step", "step"} do
 		MovementHandler.FootstepSounds(Animations.Run, FootstepSounds, Root, Step, Animations)
 	end
-	
+	local alreadySprinted = false
 	table.insert(Connections, RunService.RenderStepped:Connect(function()
 		local IsSprinting = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 		local Speed 		 : number  = Hum.MoveDirection.Magnitude
 		local Run = Animations.Run
 		local StopSprintConditions = Speed < 0.5 and Run.IsPlaying and StateMachine:IsState("Idle") or not IsSprinting
 		
-		if Speed > 0.5  and not Run.IsPlaying and StateMachine:IsState("Idle") and IsSprinting then 
+		if Speed > 0.5  and not Run.IsPlaying and StateMachine:IsState("Idle") and IsSprinting and not alreadySprinted then 
 			if Hum.FloorMaterial ~= Enum.Material.Air then
 				Run:Play(nil, nil, MovementStats.AnimationSpeed or 1)
 			end
-			TweenFOV(SprintFOVMultiplier, EstimatedSprintSpeed)
-			SprintSpeedMultiplier.Value = EstimatedSprintSpeed
+			fovMultipliers:TweenMultiplier("Sprint", 1.15, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
+			speedMultipliers:ModifyMultiplier("Sprint", MovementStats.SprintSpeed / MovementStats.Speed)
+			alreadySprinted = true
 			return
-		elseif StopSprintConditions and Hum.FloorMaterial ~= Enum.Material.Air then
-			TweenFOV(SprintFOVMultiplier, 1)
-			SprintSpeedMultiplier.Value = 1
+		elseif StopSprintConditions and Hum.FloorMaterial ~= Enum.Material.Air and alreadySprinted then
+			print("bo")
+			fovMultipliers:TweenMultiplier("Sprint", 1, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
+			speedMultipliers:ModifyMultiplier("Sprint", 1)
 			Run:Stop()
+			alreadySprinted = false
 			return
-		elseif Animations.Run.IsPlaying and StateMachine:IsState("Ability") or Hum.FloorMaterial == Enum.Material.Air then 
-			TweenFOV(SprintFOVMultiplier, 1)
+		elseif Animations.Run.IsPlaying and StateMachine:IsState("Ability") or Hum.FloorMaterial == Enum.Material.Air and alreadySprinted then 
+			fovMultipliers:TweenMultiplier("Sprint", 1, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
 			Run:Stop()
+			alreadySprinted = false
 			return
 		end;
 	end))
-	
-	
 
-	return  Connections :: {[number] : RBXScriptConnection};
+	return Connections :: {[number] : RBXScriptConnection};
 end;
 
 

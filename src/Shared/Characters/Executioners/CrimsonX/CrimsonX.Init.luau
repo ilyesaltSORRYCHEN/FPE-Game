@@ -20,10 +20,13 @@ local Packages = Shared.Packages
 local Sounds = Assets.Sounds
 
 local CrimsonX = script.Parent
+local MapObjects = workspace.Map.Game.Objects
 
 local Dependencies = CrimsonX.Dependencies
 local CharacterEcs = Shared.Characters.CharactersEcs
 
+local CrimsonX_Fx_Module = ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Fx"]
+local CrimsonX_Network = require(ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Network"])
 local AbilityPacketsHandler = require(ReplicatedStorage.Shared.Characters.Network.AbilityPacketsHandler)
 local GeneralFx = require(ReplicatedStorage.Shared.Utilities.GeneralFx)
 local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
@@ -48,46 +51,146 @@ local CrimsonXVFX	= CrimsonX.VFX
 local Voicelines	  = CrimsonXSounds.Voicelines
 
 local Entertainment = {
-	Current = 0;
-	AmountPerLaugh = 15;
-	Max = 100;
+	Current = CONFIG.LAUGH_STARTING_AMOUNT;
+	AmountPerLaugh = CONFIG.AMOUNT_PER_LAUGH;
+	Max = CONFIG.MAX_LAUGH;
 }
 
 local CrimsonXInit = {
 	GetAbilities = Data.GetAbilities;
 	Connections = {};
 	
-	--[["MainAttack"] = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
-		local character       = characterClassObject.Character
-	 	local root            = characterClassObject.HumanoidRootPart
-	 	local statemachine	  = characterClassObject.StateMachine
+	["MainAttack"] = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
+		local Character       = characterClassObject.Character
+	 	local Root            = characterClassObject.HumanoidRootPart
+		local Statemachine	  = characterClassObject.StateMachine
+		local AnimationTracks = characterClassObject.AnimationTracks
 		
-	 	local Player = Players:GetPlayerFromCharacter(character) :: Player
-	 	AbilityPacketsUtility.FireAbility(Network.packets.AbilityPacket_MainAttack, characterClassObject)()
-	end;]]
-	
+		local Humanoid = Character:FindFirstChild("Humanoid") :: Humanoid
+		
+		local Player = Players:GetPlayerFromCharacter(Character) :: Player
+		
+		local M1 = AnimationTracks.Moveset.M1
+		local M1_Run = AnimationTracks.Moveset.M1_Run
+		
+		if Humanoid.WalkSpeed ~= Humanoid:GetAttribute("BaseSpeed") then
+			M1_Run:Play()
+			return
+		end
+		
+		M1:Play()
+		AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_MainAttack, characterClassObject)()
+	end;
 	["Beacon"]   = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
-		local character       = characterClassObject.Character
-		local root            = characterClassObject.HumanoidRootPart
-		local statemachine	  = characterClassObject.StateMachine
-		local animationTracks = characterClassObject.AnimationTracks
+		local Character       = characterClassObject.Character
+		local Root            = characterClassObject.HumanoidRootPart
+		local StateMachine	  = characterClassObject.StateMachine
+		local AnimationTracks = characterClassObject.AnimationTracks
 		
-		statemachine:Switch("Ability", Data.Beacon.State)
+		StateMachine:Switch("Ability", Data.Beacon.State)
 
-		if not character or not root or not statemachine then return end
+		if not Character or not Root or not StateMachine then return end
 
-		local Player = Players:GetPlayerFromCharacter(character) :: Player
+		local Player = Players:GetPlayerFromCharacter(Character) :: Player
 		local PlayerGui = Player.PlayerGui
 		local Camera = workspace.CurrentCamera :: Camera
 		local OriginalFOV = Camera.FieldOfView
 		
-		animationTracks.Moveset.BeaconPlace:Play()
-
+		AnimationTracks.Moveset.BeaconPlace:Play()
+		
 		Network.packets.PlaceBeacon.send({
-			CFrame = root.CFrame * CFrame.new(Vector3.new(0, -2.2, 0)) * CFrame.Angles(0, math.rad(180), 0);
+			CFrame = Root.CFrame * CFrame.new(Vector3.new(0, -2.4, -4)) * CFrame.Angles(0, math.rad(math.random(0, 360)), 0);
 			BeaconType = "Default";
 			Delay = 2.15;
 		}, Player)
+
+		MapObjects.ChildAdded:Once(function(NewBeacon)
+			if NewBeacon.Name:find("Beacon") and NewBeacon:IsA("Model") and NewBeacon:GetAttribute("Owner") == Player.Name then
+				local NewStaticUI = CrimsonXVFX.UI.StaticEffect:Clone()
+				NewStaticUI.Parent = PlayerGui
+				NewStaticUI.Static.Enabled = true
+				NewStaticUI.ImageLabel.ImageTransparency = 1
+				NewStaticUI.ImageLabel.Visible = true
+
+
+				local NewTeleportButton = CrimsonXVFX.UI.BeaconIndicator:Clone()
+				NewTeleportButton.Parent = Player.PlayerGui
+				NewTeleportButton.Enabled = true
+				NewTeleportButton.Adornee = NewBeacon
+
+				NewTeleportButton.Teleport.Activated:Once(function()
+					if not Character or not Root then return end
+
+					for _, OtherBillboard : BillboardGui in PlayerGui:GetChildren() do
+						if OtherBillboard:IsA("BillboardGui") and OtherBillboard.Name:find("Beacon") then
+							if OtherBillboard ~= NewTeleportButton then
+								OtherBillboard.Active = false
+								task.delay(3, function()
+									OtherBillboard.Active = true
+								end)
+							end
+						end
+					end
+
+					local DelayDuration = 2
+					local SpeedMultiplier = characterClassObject.ActorMultipliers.Speed
+
+					SpeedMultiplier:AddMultiplier("Teleport", 0) -- edit by memes
+					NewTeleportButton:Destroy()
+
+					task.delay(2, function()
+						if not Character or not Root then return end
+
+						Network.packets.Teleport.send(NewBeacon, Player)
+
+						NewStaticUI.ImageLabel.ImageTransparency = 0
+						CrimsonXSounds.Static:Play()
+
+						--local FOVMultiplier = Utilities:NewMultiplier(Character, "FieldOfView", "Teleport", 0.5)
+						local FOVMultiplier = characterClassObject.ActorMultipliers.FieldOfView
+						FOVMultiplier:AddMultiplier("Teleport", .5, 1)
+						FOVMultiplier:TweenMultiplier("Teleport", 1, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+						-- TweenService:Create(FOVMultiplier, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						-- 	["Value"] = 1;
+						-- }):Play() -- memes tagged
+						TweenService:Create(NewStaticUI.ImageLabel, TweenInfo.new(0.5), {
+							["ImageTransparency"] = 1;
+						}):Play()
+						TweenService:Create(CrimsonXSounds.Static, TweenInfo.new(0.5), {
+							["Volume"] = 0;
+						}):Play()
+
+						AnimationTracks.Moveset.BeaconTeleport:Play()
+						NewTeleportButton:Destroy()
+
+						task.delay(0.5, function()
+							CrimsonXSounds.Static:Stop()
+							CrimsonXSounds.Static.Volume = 0.5
+							NewStaticUI:Destroy()
+							return
+						end)
+
+						-- task.delay(1, function()
+						-- 	FOVMultiplier:Destroy()
+						-- 	return
+						-- end)
+
+						AnimationTracks.Moveset.BeaconTeleport.Ended:Once(function()
+							SpeedMultiplier:RemoveMultiplier("Teleport")
+						end)
+
+						return
+					end)
+				end)
+
+				Player.CharacterRemoving:Once(function()
+					NewTeleportButton:Destroy()
+					NewStaticUI:Destroy()
+					return
+				end)
+			end
+		end)
+
 	end;
 	
 	["Seek"]	 = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
@@ -96,7 +199,6 @@ local CrimsonXInit = {
 		local root            = characterClassObject.HumanoidRootPart
 		local statemachine	  = characterClassObject.StateMachine
 		local animationTracks = characterClassObject.AnimationTracks
-		local abilityDuration = Data.Seek.State.AbilityDuration
 
 		local Player = Players:GetPlayerFromCharacter(character)
 
@@ -109,8 +211,12 @@ local CrimsonXInit = {
 		statemachine:Switch("Ability", Data.Seek.State)
 		SoundUtilities.PlaySound(root, Voicelines.MyHands, true)
 
+		local speedMultiplier = characterClassObject.ActorMultipliers.Speed
+		speedMultiplier:AddMultiplier("Seek", 0)
+		speedMultiplier:TweenMultiplier("Seek", 1, 12, Enum.EasingStyle.Quad, Enum.EasingDirection.In, false, true)
+
 		--EcsSystems.Flash(character, CrimsonXWorld:get(CrimsonXEntity, Data.Laugh.Flash) :: Components.FlashComponent)
-		GeneralFx.Flash.PlayFx({ModelSource = character})
+		GeneralFx.Flash.PlayFx(character, {})
 
 		statemachine.OnSwitched:Once(function()
 			SeekRun:Stop()
@@ -142,7 +248,6 @@ local CrimsonXInit = {
 
 
 function CrimsonXInit.Laugh(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
-	local character       = characterClassObject.Character
 	local root            = characterClassObject.HumanoidRootPart
 	local statemachine	  = characterClassObject.StateMachine
 	local animationTracks = characterClassObject.AnimationTracks
@@ -155,16 +260,14 @@ function CrimsonXInit.Laugh(characterClassObject : ClientCrimsonXObject, Crimson
 	SoundUtilities.PlaySound(root, CrimsonXSounds.Voicelines.Laugh, true)
 	statemachine:Switch("Ability", Data.Laugh.State)
 	
-	if Entertainment.Current >= Entertainment.Max then
-		Entertainment.Current = Entertainment.Max
-	else
-		Entertainment.Current += Entertainment.AmountPerLaugh
-	end
-	CrimsonXInit.Signal:Fire(Entertainment.Current)
-
-	statemachine.OnSwitched:Once(function()
-		SoundUtilities.PlaySound(root, Voicelines.TryAgain, true)
-	end)
+	Entertainment.Current = math.min(Entertainment.Current + CONFIG.AMOUNT_PER_LAUGH, CONFIG.MAX_LAUGH)
+	
+	Utilities:TweenBar(CrimsonXInit.NewMeter.Bar, {
+		Min = Entertainment.Current;
+		Max = CONFIG.MAX_LAUGH;
+		Speed = 0.5;
+	})
+	AbilityPacketsHandler.FireAbility(CrimsonX_Network.packets.AbilityPacket_Laugh, characterClassObject)()
 end
 
 
@@ -187,36 +290,23 @@ function CrimsonXInit:UseAbility(characterClassObject : ClientCrimsonXObject, ab
 	end;
 end;
 
-
+function CrimsonXInit.GetFxModule()
+	return CrimsonX_Fx_Module
+end
 
 function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animationTracks : Data.CrimsonXAnimationTracks) : ({RBXScriptConnection})?
 	if RunService:IsServer() then 
 		return nil;
 	end;
 	
-	local Character = characterClassObject.Character
-	local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-	
-	local Player = Players:GetPlayerFromCharacter(Character) :: Player
+	local Player = Players:GetPlayerFromCharacter(characterClassObject.Character) :: Player
 	local PlayerGui = Player.PlayerGui
 	local GameUI = PlayerGui:WaitForChild("GameUI", 15) :: typeof(PlayerGui.GameUI)
 	
 	local NewMeter = CrimsonXVFX.UI.Entertainment:Clone()
 	NewMeter.Parent = GameUI.Character
 	
-	if CrimsonXInit.Signal then
-		CrimsonXInit.Signal:DisconnectAll()
-		CrimsonXInit.Signal:Destroy()
-	end
-	CrimsonXInit.Signal = Signal.new()
-	
-	CrimsonXInit.Signal:Connect(function(GivenAmount : number)
-		Utilities:TweenBar(NewMeter.Bar, {
-			Min = GivenAmount;
-			Max = Entertainment.Max;
-			Speed = 0.5;
-		})
-	end)
+	CrimsonXInit.NewMeter = NewMeter
 	
 	--[[self.Connections.IdleTap = animationTracks.Movement.Idle:GetMarkerReachedSignal("Step"):Connect(function()
 		if Humanoid.MoveDirection.Magnitude < 0.5 and Humanoid.FloorMaterial ~= Enum.Material.Air then
@@ -227,99 +317,6 @@ function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animatio
 			}, Players:GetPlayerFromCharacter(Character))
 		end
 	end)]]
-	
-	self.Connections.Beacon = workspace.Map.Game.Objects.ChildAdded:Connect(function(NewBeacon)
-		if NewBeacon.Name:find("Beacon") and NewBeacon:IsA("Model") and NewBeacon:GetAttribute("Owner") == Player.Name then
-			local Root            = characterClassObject.HumanoidRootPart
-			
-			local Player = Players:GetPlayerFromCharacter(Character) :: Player
-			local PlayerGui = Player.PlayerGui
-			
-			local NewStaticUI = CrimsonXVFX.UI.StaticEffect:Clone()
-			NewStaticUI.Parent = PlayerGui
-			NewStaticUI.Static.Enabled = true
-			NewStaticUI.ImageLabel.ImageTransparency = 1
-			NewStaticUI.ImageLabel.Visible = true
-
-
-			local NewTeleportButton = CrimsonXVFX.UI.BeaconIndicator:Clone()
-			NewTeleportButton.Parent = Player.PlayerGui
-			NewTeleportButton.Enabled = true
-			NewTeleportButton.Adornee = NewBeacon
-			
-
-			NewTeleportButton.Teleport.MouseButton1Click:Connect(function()
-				if not Character or not Root then return end
-
-				for _, OtherBillboard : BillboardGui in PlayerGui:GetChildren() do
-					if OtherBillboard:IsA("BillboardGui") and OtherBillboard.Name:find("Beacon") then
-						if OtherBillboard ~= NewTeleportButton then
-							OtherBillboard.Active = false
-							task.delay(3, function()
-								OtherBillboard.Active = true
-							end)
-						end
-					end
-				end
-				
-				local DelayDuration = 2
-				local SpeedMultiplier = Utilities:NewMultiplier(Character, "Speed", "Teleport", 0)
-				
-				NewTeleportButton:Destroy()
-				
-				Network.packets.Teleport.send({
-					Beacon = NewBeacon;
-					Delay = DelayDuration;
-				}, Player)
-
-				task.delay(2, function()
-					if not Character or not Root then return end
-					
-					NewStaticUI.ImageLabel.ImageTransparency = 0
-					CrimsonXSounds.Static:Play()
-					
-					local FOVMultiplier = Utilities:NewMultiplier(Character, "FieldOfView", "Teleport", 0.25)
-					
-					TweenService:Create(FOVMultiplier, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						["Value"] = 1;
-					}):Play()
-					TweenService:Create(NewStaticUI.ImageLabel, TweenInfo.new(0.5), {
-						["ImageTransparency"] = 1;
-					}):Play()
-					TweenService:Create(CrimsonXSounds.Static, TweenInfo.new(0.5), {
-						["Volume"] = 0;
-					}):Play()
-					
-					animationTracks.Moveset.BeaconTeleport:Play()
-					NewTeleportButton:Destroy()
-
-					task.delay(0.5, function()
-						CrimsonXSounds.Static:Stop()
-						CrimsonXSounds.Static.Volume = 0.5
-						NewStaticUI:Destroy()
-						return
-					end)
-					
-					task.delay(1, function()
-						FOVMultiplier:Destroy()
-						return
-					end)
-					
-					animationTracks.Moveset.BeaconTeleport.Ended:Once(function()
-						SpeedMultiplier:Destroy()
-					end)
-					
-					return
-				end)
-			end)
-
-			Player.CharacterRemoving:Connect(function()
-				NewTeleportButton:Destroy()
-				NewStaticUI:Destroy()
-				return
-			end)
-		end
-	end)
 	
 	Data.construct(characterClassObject.HumanoidRootPart, animationTracks)
 	

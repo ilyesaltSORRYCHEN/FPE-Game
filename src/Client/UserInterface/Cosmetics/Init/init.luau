@@ -53,6 +53,7 @@ local Transitions = require(script.Parent.Parent.Transitions)
 local Dependencies = script.Parent.Dependencies
 local Shopkeepers = require(Dependencies.Shopkeepers)
 local Tweens = require(Dependencies.Tweens)
+local Songs = require(Dependencies.Songs)
 
 local ShopFolder = workspace.Map.Shop
 
@@ -91,7 +92,7 @@ function Shop:Init()
 	local ScreenX = 0
 	local ScreenY = 0
 	
-	local ShopCameraFolder = workspace.Map.Cameras.Shop
+	local ShopCameraFolder = workspace.Map.Cameras.Shop :: BasePart
 	
 	local OriginalCameraPosition = ShopCameraFolder:WaitForChild("Idle", 15).CFrame
 	local OriginalLobbyVolume = Sounds.Music:FindFirstChild("Lobby").Volume
@@ -102,7 +103,7 @@ function Shop:Init()
 	local bobAmount = 0.1
 	local bobTime = 0
 
-	local Frame = script:FindFirstChildOfClass("Model"):Clone() :: typeof(script.Shop)
+	local Frame = script:FindFirstChildOfClass("Frame"):Clone() :: typeof(script.Shop)
 	local Items = Frame.Items
 	local Info = Items.Info
 	local Characters = Items.Characters
@@ -117,17 +118,17 @@ function Shop:Init()
 	Frame.Visible = false
 	
 	Tweens.Default(Frame.Song.Album.Vinyl, "Rotation", 360, {
-		["Duration"] = 5;
-		["Repeat"] = true;
+		Duration = 5;
+		Repeat = true;
 	}):Play()
 	
 	Tweens.Default(Frame.Song.Album.Cover, "Rotation", 3, {
-		["Duration"] = 3;
-		["Repeat"] = true;
-		["Reverse"] = true;
+		Duration = 3;
+		Repeat = true;
+		Reverse = true;
 	}):Play()
 	
-	ShowPlayingSong(false, true)
+	Songs:Show(false, true)
 	
 	
 	--[[
@@ -213,7 +214,7 @@ function Shop:Init()
 					end
 				end
 
-				ShopkeeperSpeak("Exit")
+				Shopkeepers:Speak("Exit")
 
 				task.delay(DelayDuration / 2, function()
 					Tweens.Transition(Shop.Frame.Transitions:FindFirstChild("VerticalSlide"), "Right", 1)
@@ -298,7 +299,7 @@ function Shop:Init()
 			Tweens.Default(Sounds.Music.Lobby, "Volume", 0, {Duration = 0.5}):Play()
 
 			if not Shop.Open then
-				UpdateShopkeeper(true)
+				Shopkeepers.Update(true)
 
 				Shop.Open = true
 				Frame.Visible = true

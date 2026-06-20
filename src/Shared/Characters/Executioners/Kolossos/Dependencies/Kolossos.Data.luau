@@ -105,13 +105,11 @@ function KolossosData:GetAbilities() : ({KolossosAbilities})
 end;
 
 
-type ComponentName     = string
-type ChargeAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale"
-type GrabAnimations			  = "Grab"
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
+type AbilityAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale" | "Grab"
 type KolossosAnimationFolders = "Moveset"
-export type KolossosAbilities = "Charge" | "Grab"
-export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}, ["Grab"] : {[GrabAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
+export type KolossosAbilities = "Charge" | "Grab"
+export type KolossosAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 
 return KolossosData

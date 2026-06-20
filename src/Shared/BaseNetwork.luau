@@ -53,6 +53,19 @@ Network.Character = Bytenet.defineNamespace("Character", function()
 	};
 end);
 
+Network.Settings = Bytenet.defineNamespace("Player_Settings", function()
+	return {
+		packets = {	
+			["Changed"]  = Bytenet.definePacket({
+				value = Bytenet.struct({
+					Name = Bytenet.string;
+					NewValue = Bytenet.unknown :: string | number | boolean;
+				});
+			});
+		}
+	};
+end)
+
 Network.Panel = Bytenet.defineNamespace("Panel", function()
 	return {
 		packets = {	
@@ -165,17 +178,6 @@ Network.Utilities = Bytenet.defineNamespace("Utilities", function()
 		}
 	};
 end)
-
-Network.Chase = Bytenet.defineNamespace("Chase", function()
-	return {
-		packets = {
-			["State"] = Bytenet.definePacket({
-				value = Bytenet.bool;
-			});
-		};
-	};
-end)
-
 
 type Packet  = typeof(Network.Character.packets["Switch Approved"])
 type Network = typeof(Network)

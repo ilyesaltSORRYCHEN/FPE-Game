@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 
 --[[
 	The Handler for the Rolling.

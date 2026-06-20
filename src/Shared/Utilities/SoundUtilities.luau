@@ -42,7 +42,6 @@ end
     @param Origin BasePart The origin to play the sound from.
 ]]
 function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play : boolean?, DoNotCache : boolean?): (Sound?)
-
 	local SoundToPlay	:	Sound
 
 	if (not Sound)  then
@@ -51,7 +50,7 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 
 
 	--If the origin isn't nil, that means we're trying to play it from a part.
-	if (typeof(Origin) ~= "nil") :: boolean then
+	if Origin then
 
 		if (Sound:IsA("Sound")) then 
 

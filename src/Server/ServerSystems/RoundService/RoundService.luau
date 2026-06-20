@@ -39,6 +39,7 @@ local Selection = require(Dependencies.Selection)
 local CharacterPackets = Network.Character.packets
 
 
+RoundService.SkipDisabled = false
 RoundService.Active = true
 RoundService.CurrentTime = CONFIG.TIME.INTERMISSION
 RoundService.CurrentStatus = CONFIG.STATUS.INTERMISSION
@@ -130,14 +131,12 @@ end
 function RoundService:LoadMap()
 	local MapData = Maps:New()
 	self.Session.CurrentMap = MapData
+	self.SkipDisabled = true
 	
 	SendPlayerPacket(Network.UI.packets.Loading, MapData)
-	
 	workspace:SetAttribute("InGame", true)
 	
 	task.wait(MapData.LoadDuration)
-	
-	print(MapData)
 	
 	if MapData.Map.Spawns:FindFirstChild("Springs") then
 		local SpringsTable = {}
@@ -153,6 +152,7 @@ function RoundService:LoadMap()
 		SendPlayerPacket(Network.Map.packets.Springs, SpringsTable)
 	end
 	
+	self.SkipDisabled = false
 	self:BeginRound()
 end
 
@@ -204,9 +204,10 @@ function RoundService:EndRound()
 	table.clear(self.Session.CurrentPlayers)
 	self.Session.CurrentMap = nil
 	self.Session.LastPlayer = nil
+	self.SkipDisabled = true
 	
 	for _, GameAudio in {Assets.Sounds.Music.Maps, Assets.Sounds.Music.Solo} do
-		for _, Audio in GameAudio:GetChildren() do
+		for _, Audio in GameAudio:GetDescendants() do
 			if Audio:IsA("Sound") then
 				Audio:Stop()
 			end
@@ -224,6 +225,7 @@ end
 function RoundService:Results()
 	task.delay(CONFIG.TIME.RESULTS_WAIT, function()
 		-- ALLOW PLAYERS TO SKIP RESULTS
+		self.SkipDisabled = false
 	end)
 	
 	self:LoopCycle(CONFIG.TIME.RESULTS_MAX, CONFIG.STATUS.RESULTS)

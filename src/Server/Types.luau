@@ -29,6 +29,16 @@ export type DefaultCharacterData = {
 	};
 }
 
+export type DefaultCharacter = {
+	Data: DefaultCharacterData?,
+
+	GetData: () -> (DefaultCharacterData),
+	GetStates: () -> ({StateMachineTypes.State}),
+	GetAbilityModules: () -> ({ModuleScript}),
+
+	InitActor: (jecs.World) -> (jecs.Entity)
+}
+
 export type SkinPack = {
 	Model: Model?;
 	Animations: Folder?;
@@ -83,6 +93,7 @@ export type RuntimeCharacterObject = {
 	Destroy         : (RuntimeCharacterObject) -> ();
 
 	_chronoPlayerEntity : Chrono.Entity,
+	_hurtboxId          : number,
 	_isDestroyed        : boolean
 };
 

@@ -5,19 +5,14 @@ local AbilityPacketsUtility = require(ReplicatedStorage.Shared.Characters.Networ
 local Services = require(ReplicatedStorage.Shared.SharedServices)
 local Bytenet = Services.Bytenet
 
-local _, CrimsonXPackets = pcall(function()
-	return Bytenet.defineNamespace(
-		"CrimsonX Moveset Packets",
+local s, CrimsonXPackets = pcall(function()
+	return Bytenet.defineNamespace("CrimsonX Moveset Packets",
 		function()
 			return {
 				packets = {
 					["AbilityPacket_MainAttack"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.nothing); -- "AbilityPacket_" is an important prefix that means this is the packet name that will be fired immediately when a move is pressed
 					
-					["Laugh"] = Bytenet.definePacket({
-						value = Bytenet.struct({
-							state = Bytenet.string;
-						})
-					});
+					["AbilityPacket_Laugh"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.nothing);
 					
 					["PlaceBeacon"] = Bytenet.definePacket({
 						value = Bytenet.struct({
@@ -28,10 +23,7 @@ local _, CrimsonXPackets = pcall(function()
 					});
 					
 					["Teleport"] = Bytenet.definePacket({
-						value = Bytenet.struct({
-							Beacon = Bytenet.inst :: Model;
-							Delay = Bytenet.int16;
-						})
+						value = Bytenet.inst :: Model;
 					});
 					
 					["Seek"] = Bytenet.definePacket({
@@ -45,5 +37,8 @@ local _, CrimsonXPackets = pcall(function()
 			}
 		end)
 end)
-
+if not s then
+	warn(`An error has occured with setting up the network of CrimsonX`)
+	print(CrimsonXPackets)
+end
 return CrimsonXPackets

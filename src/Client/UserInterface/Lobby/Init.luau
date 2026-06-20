@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Network = require(Shared.BaseNetwork)
 
 local Assets = Shared.Assets
 local Sounds = Assets.Sounds
@@ -45,6 +46,8 @@ function Lobby:Init()
 	
 	function Lobby.OpenMenu()
 		Frame.Visible = true
+		
+		Network.Players.packets.Status.send("Playing", Player)
 		
 		Camera.CameraSubject = Player.Character
 		Camera.CameraType = Enum.CameraType.Custom

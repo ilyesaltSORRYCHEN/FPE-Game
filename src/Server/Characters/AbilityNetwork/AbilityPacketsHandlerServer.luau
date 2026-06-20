@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local CharacterService = require(ServerScriptService.Server.ServerSystems.CharacterService.CharacterService)
+local CharacterManager = require(ServerScriptService.Server.ServerSystems.CharacterService.CharacterManager)
 local HurtboxService = require(ServerScriptService.Server.ServerSystems.HurtboxService.HurtboxService)
 local types = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.types)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -32,26 +32,15 @@ function Handler.CreateAbilityListener<T>(ActorName: Types.CharacterName, Abilit
 
     local function CallbackPasser(StartAbilityCallback: (AbilityData: T) -> (), StopAbilityCallback: ((AbilityData: T) -> ())?, ValidateAbilityCallback: ((AbilityData: T) -> (boolean))?)
 
-        -- This function is passed to the "StartCallback" if it is needed to manually stop the ability from inside the "StartCallback"
-        local function StopAbility(AbilityData: T, CharacterObject: ServerTypes.RuntimeCharacterObject)
-            local stateMachine = CharacterObject.StateMachine
-            stateMachine:Switch("Idle")
-
-            if StopAbilityCallback then
-                StopAbilityCallback(AbilityData)
-            end
-        end
-
         local function OnEvent(AbilityStruct: Ability<T>, Player: Player)
             local timeNow = workspace:GetServerTimeNow()
             local abilityName = AbilityConfig.AbilityName
             local abilityCooldown = AbilityConfig.Cooldown
-            local abilityDuration = AbilityConfig.Duration
             local abilityData = AbilityStruct.AbilityData
 
             -- Do some basic validation which are required for every move
             if Player.Character == nil then return end
-            local CharacterObject = CharacterService:GetCharacterFromPlayer(Player)
+            local CharacterObject = CharacterManager.GetCharacterFromPlayer(Player)
             if not CharacterObject then return end
             
             -- Check if the actor can actually perform the ability
@@ -64,7 +53,7 @@ function Handler.CreateAbilityListener<T>(ActorName: Types.CharacterName, Abilit
             end
 
             -- Check if the ability state can be entered
-            local enterSuccess = CharacterObject.StateMachine:Switch("Ability")
+            local enterSuccess = CharacterObject.StateMachine:Switch("Ability", AbilityConfig)
             if not enterSuccess then return end
 			
 			-- Check if the ability isn't on cooldown
@@ -86,14 +75,16 @@ function Handler.CreateAbilityListener<T>(ActorName: Types.CharacterName, Abilit
             print("Starting ability", abilityName)
 
             -- Update the hurtboxes based on the caller's data
-            HurtboxService:Update(AbilityStruct.ClientData)
+            HurtboxService:Update(CharacterObject._hurtboxId, AbilityStruct.ClientData)
 
             -- Execute the call back
-            StartAbilityCallback(abilityData, StopAbility)
+            StartAbilityCallback(abilityData)
 
-            -- If the duration is provided, stop the ability after the given time
-            if not abilityDuration then return end
-            task.delay(abilityDuration, StopAbility, abilityData, CharacterObject)
+            -- If the state changes while ability is ongoing, stop the ability
+            if not StopAbilityCallback then return end
+            CharacterObject.StateMachine.OnSwitched:Once(function(nextState: Types.State)
+                StopAbilityCallback(abilityData, CharacterObject)
+            end)
         end
 
         AbilityPacket.listen(OnEvent)

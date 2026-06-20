@@ -3,8 +3,10 @@ local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local ServerScriptService = game:GetService('ServerScriptService')
 
 local Shared = ReplicatedStorage.Shared
+local CrimsonX_Config = require(ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Config"])
+local ServerComponents = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.ServerComponents)
 local CrimsonX_Types = require(script.Parent["CrimsonX.Types"])
-local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
+local jecs = require(Shared.Packages.Jecs.jecs)
 local ServerTypes = require(ServerScriptService.Server.Types)
 
 local CrimsonXFolder = Shared.Characters.Executioners.CrimsonX
@@ -31,10 +33,12 @@ function CrimsonX.GetAbilityModules(): {ModuleScript}
 end
 
 
-function CrimsonX.init(CharacterWorld: jecs.World): CrimsonX_Types.CrimsonXEcsEntity
-	local CrimsonXEntity = CharacterWorld:entity()
-	
-	return CrimsonXEntity
+function CrimsonX.InitActor(charWorld: jecs.World): CrimsonX_Types.CrimsonXEcsEntity
+	local crimsonEntity = charWorld:entity()
+	charWorld:set(crimsonEntity, ServerComponents.LaughMeter, {
+		CurrentAmount = CrimsonX_Config.LAUGH_STARTING_AMOUNT
+	})
+	return crimsonEntity
 end
 
 return CrimsonX

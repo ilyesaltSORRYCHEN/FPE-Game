@@ -39,11 +39,11 @@ Network.packets.Seek.listen(function(Speed, Player)
 	
 	local RootPart = Character:FindFirstChild("HumanoidRootPart") :: BasePart
 	local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-	local SeekMultiplier = Utilities:NewMultiplier(Character, "Speed", "Seek", 0)
+	--local SeekMultiplier = Utilities:NewMultiplier(Character, "Speed", "Seek", 0)
 	
-	TweenService:Create(SeekMultiplier, TweenInfo.new(12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		["Value"] = Speed;
-	}):Play()
+	-- TweenService:Create(SeekMultiplier, TweenInfo.new(12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	-- 	["Value"] = Speed;
+	-- }):Play() -- memes tagged
 	
 	
 	local ChaseTheme = Sounds.Moveset.Seek.Chase

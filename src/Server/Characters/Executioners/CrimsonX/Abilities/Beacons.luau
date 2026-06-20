@@ -1,4 +1,5 @@
 --!strict
+--!native
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,27 +24,16 @@ local CrimsonX_Network = require(CrimsonXDependencies["CrimsonX.Network"])
 
 CrimsonX_Network.packets.PlaceBeacon.listen(function(Data, Player)
 	local Character = Player.Character :: Model
-	if not Character then
-		return
-	end
-
 	local Root = Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not Root then
-		return
-	end
+	
+	if not Character or not Root then return end
 	
 	SoundUtilities.PlaySound(Root, CrimsonXSounds.Moveset.Beacon.Place1, true)
 		
 	task.delay(Data.Delay, function()
 		--basically we set it up this way so that we don't just have a single global for beacons
 		
-		if not Character then
-			return
-		end
-		
-		if not Root then
-			return
-		end
+		if not Character or not Root then return end
 
 		local BeaconFolder = CrimsonXVFX.Beacons
 		local BeaconChoices = BeaconFolder:GetChildren()
@@ -68,11 +58,36 @@ CrimsonX_Network.packets.PlaceBeacon.listen(function(Data, Player)
 			CreatedAt = os.clock(),
 		} :: BeaconData
 		
+		SoundUtilities.PlaySound(Root, CrimsonXSounds.Moveset.Beacon.Place2, true)
 		NewBeacon:SetAttribute("Owner", Player.Name)
 		
 		return
 	end)
 end)
+
+CrimsonX_Network.packets.Teleport.listen(function(Beacon, Player)
+	local Character = Player.Character :: ModelExample
+	local Root = Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	
+	if not Character or not Root then return end
+	
+	SoundUtilities.PlaySound(Root, CrimsonXSounds.Moveset.Beacon.Teleport, true)
+	SoundUtilities.PlaySound(Root, CrimsonXSounds.Moveset.Beacon.Appear, true)
+	
+	Utilities:VFX(Character.HumanoidRootPart.TeleportVFX, 1)
+	
+	Root.CFrame = Beacon:GetPivot()
+	Beacon:Destroy()
+	
+	task.delay(1, function()
+		if not Character or not Root then return end
+		
+		local RandomVoiceline = Utilities:Randomize(CrimsonXSounds.Voicelines.Teleport:GetChildren()) :: Sound
+		RandomVoiceline:Play()
+	end)
+end)
+
+type ModelExample = typeof(CrimsonXFolder.Models.CrimsonX)
 
 type BeaconData = {
 	Id: number;

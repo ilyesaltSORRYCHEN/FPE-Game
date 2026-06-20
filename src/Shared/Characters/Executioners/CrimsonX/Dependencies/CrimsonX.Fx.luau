@@ -1,0 +1,3 @@
+local CrimsonFx = {}
+
+return CrimsonFx
