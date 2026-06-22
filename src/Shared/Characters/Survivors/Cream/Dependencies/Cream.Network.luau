@@ -27,7 +27,8 @@ local success, CreamPackets = pcall(function()
 					});
 					["HealingPrayer"] = Bytenet.definePacket({
 						value = Bytenet.struct({
-							ClosestPlayer = Bytenet.inst;
+							TargetCharacter = Bytenet.inst;
+							LightBeamSwitch = Bytenet.bool;
 						})
 					});
 				};

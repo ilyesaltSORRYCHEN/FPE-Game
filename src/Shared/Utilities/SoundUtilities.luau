@@ -41,7 +41,7 @@ end
     If a folder with sounds is provided instead of a sound, a random sound from that folder will be played.
     @param Origin BasePart The origin to play the sound from.
 ]]
-function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play : boolean?, DoNotCache : boolean?): (Sound?)
+function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play : boolean?, Docache : boolean?): (Sound?)
 	local SoundToPlay	:	Sound
 
 	if (not Sound)  then
@@ -54,7 +54,7 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 
 		if (Sound:IsA("Sound")) then 
 
-			if not DoNotCache then 
+			if Docache or Docache == nil then 
 				SoundToPlay = ReturnIsCached(Origin :: BasePart, Sound :: Sound)
 			else 
 				SoundToPlay = Sound:Clone()
@@ -63,7 +63,7 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 		elseif (Sound:IsA("Folder")) then
 			local RandomSound:Sound = FolderSoundHandler(Sound :: Folder)
 			
-			if not DoNotCache then
+			if Docache or Docache == nil then
 				SoundToPlay = ReturnIsCached(Origin :: BasePart, RandomSound)
 			else 
 				SoundToPlay = RandomSound:Clone()
@@ -80,7 +80,7 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 		SoundToPlay = FolderSoundHandler(Sound);
 	end;
 
-	if Play then 
+	if Play or Play == nil then 
 		SoundToPlay:Play() 
 	end;
 

@@ -20,7 +20,7 @@ Network.packets.Command.listen(function(Data, Player)
 	if not Data.Heal and Data.TargetInstance and Data.TargetInstance:GetAttribute("IsGround") then
 		print("[Cream] Used ability Command + M1. Nothing coded for now")
 	end
-	
+
 	-- Start the Heal sequence of cheese
 	if Data.Heal and Data.TargetInstance and AbilityUtils.CheckIfInstanceIsPlayer(Data.TargetInstance) then
 		print("[Cream] Used ability Command + M2. Heal started")

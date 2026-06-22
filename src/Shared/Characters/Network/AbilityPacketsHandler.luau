@@ -1,8 +1,6 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
 local InterpolationBuffer = require(ReplicatedStorage.Shared.Packages.Chrono.Client.InterpolationBuffer)
 local Bytenet = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet)
 local types = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.types)

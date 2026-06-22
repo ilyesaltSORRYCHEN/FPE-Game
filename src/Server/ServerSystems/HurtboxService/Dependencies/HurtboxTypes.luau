@@ -8,9 +8,4 @@ export type HurtboxData = {
     Name: string?,
 }
 
--- export type LagData = {
---     ClientSendTime: number,
---     InterpolationDelay: number
--- }
-
 return 0

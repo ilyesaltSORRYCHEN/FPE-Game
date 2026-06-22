@@ -17,6 +17,10 @@ local Characters = {} :: {[Types.CharacterName] : ServerTypes.DefaultCharacter}
 for Type, IsEXE in pairs({ ["Survivors"] = false, ["Executioners"] = true }) do
 	for _, Character : Folder in (script.Parent :: any)[Type]:GetChildren() do
 		local sharedCharFolder = (SharedCharacters :: any)[Type]:FindFirstChild(Character.Name)
+		if not sharedCharFolder then
+			warn(`Please add a shared folder for {Character.Name}`)
+			continue
+		end
 		if Character:IsA("Folder") and sharedCharFolder then
 
 			local charInit = require((Character :: any)[`{Character.Name}.Init`]) :: ServerTypes.DefaultCharacter
@@ -28,7 +32,7 @@ for Type, IsEXE in pairs({ ["Survivors"] = false, ["Executioners"] = true }) do
 				local fxModule = sharedCharInit.GetFxModule()
 				if typeof(fxModule) == "Instance" then
 					local fxObjects = require(sharedCharInit.GetFxModule()) :: any
-					FxService.Init(fxObjects, Character.Name)
+					FxService.Init(Character.Name, fxObjects)
 				else
 					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name}`)
 				end

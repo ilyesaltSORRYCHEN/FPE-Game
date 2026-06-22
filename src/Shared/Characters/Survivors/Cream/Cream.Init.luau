@@ -49,15 +49,28 @@ local SettingsHandler	= require(Client.SettingsHandler.SettingsHandler)
 
 local CreamSounds = Cream.Sounds
 
+-- Inputs
+local PlayerKeybinds = SettingsHandler:Get("Keybinds")
+local KeyboardBinds = PlayerKeybinds["Keyboard"]["Abilities"]
+local GamepadBinds = PlayerKeybinds["Gamepad"]["Abilities"]
+
 local Passives = {
-	IsGliding = false;
+	IsGliding = false :: boolean;
+	AdrenalineHeal = 0 :: number;
+	NbChargeAdrenaline = CreamData.ADRENALINE_NB_CHARGE :: number;
+	CheeseHeal = 0 :: number;
 }
 
 local TurningToMouse = false
 
-local IsHealingPrayerActive = {} :: {boolean};
+local IsHealingPrayerActive = false :: boolean
 
 
+--[[
+	Get the closest player to the root part
+	@param Root : BasePart
+	@return Player?
+]]
 function GetClosestHealNeedingPlayer(Root : BasePart) : Player?
 	local ClosestPlayer = nil
 	local ClosestDistance = CreamData.HealingPrayerRange + 1
@@ -76,13 +89,44 @@ function GetClosestHealNeedingPlayer(Root : BasePart) : Player?
 end
 
 
+--[[
+	Get the instance the mouse of the player is looking at
+	@param Character : Model
+	@return RaycastResult?
+]]
+local function GetMousePosition(Character : Model) : RaycastResult?
+	local Camera = workspace.CurrentCamera	
+	local mousePos = UserInputService:GetMouseLocation()
+	if not Camera or not mousePos then return nil end
+
+	local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
+
+	local Params = RaycastParams.new()
+	Params.FilterType = Enum.RaycastFilterType.Exclude
+	Params.FilterDescendantsInstances = {Character}
+
+	local MousePosition = workspace:Raycast(
+		Ray.Origin,
+		Ray.Direction * 1000,
+		Params
+	)
+	if not MousePosition then return nil end
+	
+	return MousePosition
+end
+
+
 local CreamInit = {
 	GetAbilities = CreamData.GetAbilities;
 	Connections = {} :: {RBXScriptConnection};
 	CheeseTarget = nil :: Player?;
 	CommandSelect = nil :: Player?;
 
+	-- TODO: We should probably add a little number for the number of charges left around the CD UI like forsaken with Elliot rush hour
 	["Adrenaline Rush"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
+		if Passives.NbChargeAdrenaline <= 0 then return end
+		Passives.NbChargeAdrenaline -= 1
+		
 		local animationTracks = characterClassObject.AnimationTracks
 		local character       = characterClassObject.Character
 		local root            = characterClassObject.HumanoidRootPart
@@ -150,54 +194,23 @@ local CreamInit = {
 		local humanoid		  = characterClassObject.Humanoid :: Humanoid
 
 		local Player = Players:GetPlayerFromCharacter(Character) :: Player
-		local Camera = workspace.CurrentCamera
 
-		if not Character or not root or not humanoid or not Camera or not Player then return end
+		if not Character or not root or not humanoid or not Player then return end
 
-		-- There are probably better ways to do that, but idk how to do that yet -sanshack
-		local PlayerKeybinds = SettingsHandler:Get("Keybinds")
-		local KeyboardBinds = PlayerKeybinds["Keyboard"]["Abilities"]
-		local GamepadBinds = PlayerKeybinds["Gamepad"]["Abilities"]
-		
-		-- Idk what's SendData type
 		local SendData : any = {}
 		-- TODO: Probably change the input handling for better versatility
 		local TempConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			if gameProcessed then return end
 
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				local mousePos = UserInputService:GetMouseLocation()
-
-				local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
-
-				local Params = RaycastParams.new()
-				Params.FilterType = Enum.RaycastFilterType.Exclude
-				Params.FilterDescendantsInstances = {Character}
-
-				local MousePosition = workspace:Raycast(
-					Ray.Origin,
-					Ray.Direction * 1000,
-					Params
-				)
+				local MousePosition = GetMousePosition(Character)
 				if not MousePosition then return end
 
 				SendData.TargetInstance = MousePosition.Instance
 				SendData.NewCheesePosition = MousePosition.Position
 				SendData.Heal = false
 			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-				local mousePos = UserInputService:GetMouseLocation()
-
-				local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
-
-				local Params = RaycastParams.new()
-				Params.FilterType = Enum.RaycastFilterType.Exclude
-				Params.FilterDescendantsInstances = {Character}
-
-				local MousePosition = workspace:Raycast(
-					Ray.Origin,
-					Ray.Direction * 1000,
-					Params
-				)
+				local MousePosition = GetMousePosition(Character)
 				if not MousePosition then return end
 
 				SendData.TargetInstance = MousePosition.Instance
@@ -220,51 +233,78 @@ local CreamInit = {
 
 	-- The HealingPrayer ability function
 	["HealingPrayer"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
+		local AnimationTracks = characterClassObject.AnimationTracks
 		local Character       = characterClassObject.Character
-		local root            = characterClassObject.HumanoidRootPart
-		local humanoid		  = characterClassObject.Humanoid :: Humanoid
+		local Root            = characterClassObject.HumanoidRootPart
+		local Humanoid		  = characterClassObject.Humanoid :: Humanoid
 		local Player = Players:GetPlayerFromCharacter(Character) :: Player
-		local statemachine	  = characterClassObject.StateMachine
+		local StateMachine	  = characterClassObject.StateMachine
+		local HealingPrayerTrack = AnimationTracks.Moveset.HealingPrayer :: AnimationTrack
+		HealingPrayerTrack.Looped = true
 
-		if not Character or not root or not humanoid or not Player then return end
-		
-		-- TODO: CD check / start here
-		if IsHealingPrayerActive[Player.UserId] then IsHealingPrayerActive[Player.UserId] = false return end
-		
-		local Character = Player.Character :: Model
-		if not Character then warn("[Server] Couldn't find Character for Cream HealingPrayer") return end
-		local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-		local Root = Character:FindFirstChild("HumanoidRootPart") :: BasePart
-		if not Humanoid or not Root then return end
+		if not Character or not Root or not Humanoid or not Player then return end
 
-		local ClosestPlayer = GetClosestHealNeedingPlayer(Root)
-		if ClosestPlayer then
-			IsHealingPrayerActive[Player.UserId] = true
-			-- TODO: Maybe Not the best way of stopping Cream from moving, isn't there a state machine but server side ? 
-			--		Humanoid.WalkSpeed = 0
-			--		Humanoid.JumpPower = 0
+		local TempConnection : RBXScriptConnection
+		TempConnection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
+			if GameProcessed then return end
 
-			local TargetCharacter = ClosestPlayer.Character :: Model
+			if Input.KeyCode == KeyboardBinds[4] or Input.KeyCode == GamepadBinds[4] then
+				if IsHealingPrayerActive then
+					IsHealingPrayerActive = false
+					TempConnection:Disconnect()
+					return
+				end
+			end
+		end)
+
+		-- TODO: CD check here
+
+		-- local TargetPlayer = GetClosestHealNeedingPlayer(Root)
+		local MousePosition = GetMousePosition(Character)
+		if not MousePosition or not MousePosition.Instance or not AbilityUtils.CheckIfInstanceIsPlayer(MousePosition.Instance) then
+			-- TODO: put a little CD here for missing (like 1 to 3 seconds)
+			return
+		end
+
+		local TargetCharacter = MousePosition.Instance.Parent :: Model
+		local TargetPlayer = Players:GetPlayerFromCharacter(TargetCharacter) :: Player
+		if TargetPlayer then
 			local TargetHumanoid = TargetCharacter:FindFirstChildOfClass("Humanoid") :: Humanoid
-
-
-			print("[Server] Used ability HealingPrayer. Heal started")
-
 			local SendData : any = {}
+			IsHealingPrayerActive = true
+
+			HealingPrayerTrack:Play()
+			StateMachine:Switch("Ability", CreamData["HealingPrayer"].State)
+			Humanoid.JumpPower = 0
+			
+			StateMachine.OnSwitched:Once(function()
+				if not Character or not Root or not StateMachine then return end
+				HealingPrayerTrack:Stop()
+				SendData.TargetCharacter = TargetCharacter
+				SendData.LightBeamSwitch = false
+				Humanoid.JumpPower = CreamData.JUMP_POWER
+				Network.packets.HealingPrayer.send(SendData, Player)
+				return
+			end)
+			
 			for _ = 1, 10 do
 				if TargetHumanoid.Health >= TargetHumanoid.MaxHealth or
-					AbilityUtils.GetDistanceBetweenPlayerFromRootPart(Root, ClosestPlayer) > CreamData.HealingPrayerRange or
-					not IsHealingPrayerActive[Player.UserId] then
-					IsHealingPrayerActive[Player.UserId] = false
+					AbilityUtils.GetDistanceBetweenPlayerFromRootPart(Root, TargetPlayer) > CreamData.HealingPrayerRange or
+					not IsHealingPrayerActive then
+					IsHealingPrayerActive = false
+					StateMachine:Switch("Idle")
+					HealingPrayerTrack:Stop()
+					-- TODO: CD start here
 					break
 				end
-				SendData.ClosestPlayer = ClosestPlayer
+				SendData.TargetCharacter = TargetCharacter
+				SendData.LightBeamSwitch = true
 				Network.packets.HealingPrayer.send(SendData, Player)
-
 				task.wait(1)
 			end
 		end
-		IsHealingPrayerActive[Player.UserId] = false
+		-- TODO: CD start here
+		IsHealingPrayerActive = false
 	end;
 };
 
@@ -284,7 +324,16 @@ end;
 
 function Passives:HealingCheck()
 	Network.packets.ServerHeal.listen(function(Data)
-		print(Data)
+		if Passives.NbChargeAdrenaline <= 0 then
+			Passives.AdrenalineHeal += Data.HealAmount
+			if Passives.AdrenalineHeal >= 100 then
+				Passives.NbChargeAdrenaline += 1
+				Passives.AdrenalineHeal = 0
+			end
+		end
+		-- TODO: only if cheese is dead
+		Passives.CheeseHeal += Data.HealAmount
+		print(Passives.AdrenalineHeal)
 	end)
 end
 

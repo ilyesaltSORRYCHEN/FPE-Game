@@ -38,6 +38,7 @@ function CrimsonX.InitActor(charWorld: jecs.World): CrimsonX_Types.CrimsonXEcsEn
 	charWorld:set(crimsonEntity, ServerComponents.LaughMeter, {
 		CurrentAmount = CrimsonX_Config.LAUGH_STARTING_AMOUNT
 	})
+	charWorld:set(crimsonEntity, ServerComponents.Beacons, {} :: {ServerComponents.Beacon})
 	return crimsonEntity
 end
 

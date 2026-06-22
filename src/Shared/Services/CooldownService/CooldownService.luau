@@ -139,9 +139,7 @@ function CooldownService.Destroy(self : CooldownObject) : ()
 	TimerConnection:Disconnect()
 
 	--Nuking the hash table!
-	for key : any in self do 
-		self[key] = nil;
-	end;
+	table.clear(self)
 end
 
 --[[

@@ -98,7 +98,7 @@ return function(props: types.packetProps<types.dataTypeInterface<any>>, id: numb
 		return coroutine.yield()
 	end
 
-	function exported.listen(callback)
+	function exported.listen(callback): () -> ()
 		local listener = {
 			Callback = callback,
 			OnceCallback = false

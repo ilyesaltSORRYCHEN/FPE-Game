@@ -58,7 +58,7 @@ local BetterAnimateClass = {
 	WalkAnimationScale 			  = 8.0;
 
 	---The default animation speed.
-	DefaultAnimationSpeed 		  = 1.0;
+	DefaultAnimationSpeed 		  = 1.0,
 
 	---why do we add the decimals..? ints aren't even a luau primitive 
 
@@ -158,10 +158,7 @@ end;
 function BetterAnimateClass.Destroy(self : BetterAnimationInstance)
 	self.MAIN_JANITOR:DisconnectAll()
 
-	for key : any in self do 
-		---'cannot add indexer to tab-' yeah go fuck yourself.
-		self[key] = nil
-	end;
+	table.clear(self)
 end;
 
 

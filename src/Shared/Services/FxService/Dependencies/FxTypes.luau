@@ -1,3 +1,6 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
+local types = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.types)
 
 -- Fx data to be sent
 export type GenericFxData<T> = {
@@ -7,15 +10,20 @@ export type GenericFxData<T> = {
 
 export type ModelFxData<T> = GenericFxData<T> & {ModelSource: Model}
 
--- Fx object
-export type FxObject<T> = {
-    PlayFx: (extraData: T, exception: Player?) -> (),
-    _packetId: number,
+export type FxObject<T, U...> = {
+    PlayFx: (extraData: T, specificPlayer: Player?, isSpecificPlayerAnException: boolean?) -> (),
+    OnFxPlayed: Signal.Signal<U...>,
+    _packetListener: (GenericFxData<T>) -> (),
+    _packetInfo: FxPacketInfo<T>,
+    _packetId: number
 }
 
-export type FxModelObject<T> = {
-    PlayFx: (modelSource: Model, extraData: T, exception: Player?) -> (),
-    _packetId: number,
+export type FxModelObject<T, U...> = {
+    PlayFx: (modelSource: Model, extraData: T, specificPlayer: Player?, isSpecificPlayerAnException: boolean?) -> (),
+    OnFxPlayed: Signal.Signal<U...>,
+    _packetListener: (GenericFxData<T>) -> (),
+    _packetInfo: FxPacketInfo<T>,
+    _packetId: number
 }
 
 -- packet info to be translated later

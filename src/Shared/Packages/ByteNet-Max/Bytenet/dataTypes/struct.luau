@@ -55,7 +55,6 @@ return function(input: {
 	elseif runContext == "client" then
 		-- There's a layer of complexity added here because we have to access the namespace data
 		namespacesDependencies.add(input)
-
 		local name = namespacesDependencies.currentName()
 
 		local namespaceReplicator = values.access(name)

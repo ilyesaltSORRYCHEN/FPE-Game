@@ -3,7 +3,7 @@
 export type Box = "Box"
 export type Sphere = "Sphere"
 
-export type Living = "Living"
+export type Entity = "Entity"
 export type Object = "Object"
 
 type HitboxModes = {
@@ -12,12 +12,12 @@ type HitboxModes = {
 }
 
 type HitboxTargets = {
-    read Living: Living,
+    read Entity: Entity,
     read Object: Object
 }
 
 export type HitboxMode = Box | Sphere
-export type HitboxTarget = Living | Object
+export type HitboxTarget = Entity | Object
 
 local modes: HitboxModes = {
     Box = "Box",
@@ -25,7 +25,7 @@ local modes: HitboxModes = {
 }
 
 local targets: HitboxTargets = {
-    Living = "Living",
+    Entity = "Entity",
     Object = "Object"
 }
 

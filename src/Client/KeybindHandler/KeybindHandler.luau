@@ -5,6 +5,8 @@
 	runs callbacks when inputs are fired.
 
 	author: @awsomegamoraing
+	
+	modified further by memes
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +29,6 @@ local KeybindService = require(Shared.Services.KeybindService.KeybindService)
 local KeybindHandler = {
 	_connections = {} :: {RBXScriptConnection};
 	_device	   = ... :: (CurrentDevice.DeviceType);
-	_assets = {};
 };
 
 
@@ -54,17 +55,19 @@ function KeybindHandler.SetBinds(Context : string, GivenInput : InputHandlerObje
 				BindObject.KeyCode = Enum.KeyCode[(PlayerKeybinds[BindObject.Name][Context][GivenInput.Index]).Name]
 				table.insert(FinalData.InputObjects, BindObject)
 			end
-			
-			KeybindHandler._connections[GivenInput.Value] = KeybindObject.Pressed:Connect(function()
+
+			local conn = KeybindObject.Pressed:Connect(function()
 				GivenInput.OnTriggered(GivenInput.Value)
 			end)
+
+			table.insert(KeybindHandler._connections, conn)
 			
-			KeybindHandler._assets[GivenInput.Value] = KeybindObject;
+			-- table.insert(KeybindHandler._assets, KeybindObject)
 		end
 	end
 	
 	
-	local MouseButtonBinds = {
+	local MouseButtonBinds: {[string]: string} = {
 		["MouseLeftButton"] = "LMB";
 		["MouseRightButton"] = "RMB";
 		["MouseMiddleButton"] = "MMB";
@@ -79,6 +82,7 @@ function KeybindHandler.SetBinds(Context : string, GivenInput : InputHandlerObje
 				return KeyCode
 			end
 		end
+		return ""
 	end
 	
 	local function DeviceChanged()
@@ -90,14 +94,17 @@ function KeybindHandler.SetBinds(Context : string, GivenInput : InputHandlerObje
 	KeybindService:Enable(GivenInput.Value)
 	FinalData.DeviceChanged = CurrentDevice.Changed:Connect(DeviceChanged)
 	
-	return FinalData
+	return (FinalData :: any) :: AbilityButtonData
 end
 
 
 function KeybindHandler.Clear(Context : string)
-	KeybindService:Disable(Context)
+	KeybindService:Destroy(Context)
 	Utilities.DisconnectConnections(KeybindHandler._connections)
-	table.clear(KeybindHandler._assets)
+	
+	-- for _, v in KeybindHandler._assets do
+	-- 	v:Destroy()
+	-- end
 end
 
 

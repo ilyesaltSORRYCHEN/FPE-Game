@@ -28,7 +28,7 @@ for Type, IsEXE in pairs({["Survivor"] = false, ["Executioner"] = true}) do
 				local fxModule = charInit.GetFxModule()
 				if typeof(fxModule) == "Instance" then
 					local fxObjects = require(charInit.GetFxModule()) :: any
-					FxService.Init(fxObjects, Character.Name)
+					FxService.Init(Character.Name, fxObjects)
 				else
 					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name}`)
 				end

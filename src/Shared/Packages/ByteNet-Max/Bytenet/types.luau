@@ -72,8 +72,8 @@ export type Packet<T> = {
 	
 	wait: () -> T,
 	send: (data: T, target: Player?) -> (),
-	listen: (callback: (data: T, player: Player) -> ()) -> (),
-	listenOnce: (callback: (data: T, player: Player) -> ()) -> (),
+	listen: (callback: (data: T, player: Player) -> ()) -> (() -> ()),
+	listenOnce: (callback: (data: T, player: Player) -> ()) -> (() -> ()),
 	disconnectAll: () -> (),
 }
 

@@ -87,15 +87,18 @@ function Keybind:Disable(context)
 	if ctx then
 		ctx.context.Enabled = false
 		
-		--[[for _, v in ctx.keybinds do
-			v:Destroy()
-		end]]
-		
 		if Keybind.CurrentContext == context then
 			Keybind.CurrentContext = ""
 		end
 	end
-	
+end
+
+function Keybind:Destroy(context: string)
+	local ctx = keybinds[context]
+	if ctx then
+		ctx.context:Destroy()
+	end
+	keybinds[context] = nil
 end
 
 return Keybind

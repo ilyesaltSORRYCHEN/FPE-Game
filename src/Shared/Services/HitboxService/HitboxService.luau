@@ -34,7 +34,7 @@ HitboxModule.__index = HitboxModule
 
 local HitboxEnum = require(Shared.Services.HitboxService.HitboxDependencies.HitboxEnum)
 
-local function ReconcileParams<T,U>(HitboxParams: Types.HitboxParams<T,U>?)
+local function ReconcileParams<T,U,V>(HitboxParams: Types.HitboxParams<T,U>?)
 	local defaultParams = HitboxConfigs.DefaultParams :: {[any]: any}
 	local params = HitboxParams :: {[any]: any}
 
@@ -56,7 +56,7 @@ end
 
 	@param HitboxParams Types.HitboxParams<T,U> -- The parameters for the hitbox. E.g. Mode, Target, OriginPart, VisualizeHitbox. See the Types module in the HitboxService folder for extra info.
 ]]
-function HitboxModule.new<T, U>(HitboxParams: Types.HitboxParams<T,U>) : (Types.HitboxModuleInstance<T,U>)
+function HitboxModule.new<T, U, V>(HitboxParams: Types.HitboxParams<T,U,V>) : (Types.HitboxModuleInstance<T,U,V>)
 	HitboxParams = HitboxParams or {} :: any
 
 	ReconcileParams(HitboxParams)
@@ -106,8 +106,8 @@ local VELO_PREDICTION_CONSTANT = HitboxConfigs.VelocityPredictionConstant
 	@param MaxHitCount number? -- The maximum whole number of hits the hitbox can do before stopping
 	@param Debounce number? -- The intervals at which where a hitbox is queries (change this if you don't want to query every heartbeat)
 ]]
-function HitboxModule.Start<T,U>(
-	self		: Types.HitboxModuleInstance<T,U>,
+function HitboxModule.Start<T, U, V>(
+	self		: Types.HitboxModuleInstance<T, U, V>,
 	HitboxData  : Types.HitboxData<T>,
 	Duration	: number?,
 	MaxHitCount : number?,
@@ -136,8 +136,11 @@ function HitboxModule.Start<T,U>(
 	self.OnHitboxBegan:Fire()	
 	local HitCount = 0
 
+	local originPart = HitboxParams.OriginPart
+	local isVisualized = HitboxParams.VisualizeHitbox
+	local hitTarget = HitboxParams.Target
+	local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> V?
 	
-
 	_conn = RunService.Heartbeat:Connect(function(dt : number)
 			
 		-- if  HitCount >= MaxHitCount  then 
@@ -160,43 +163,40 @@ function HitboxModule.Start<T,U>(
 
 		local origin: CFrame = CFrame.new()
 
-		local originPart = HitboxParams.OriginPart
 		if originPart then
 			origin = originPart.CFrame + originPart.AssemblyLinearVelocity/Vector3.new(VELO_PREDICTION_CONSTANT, 9999, VELO_PREDICTION_CONSTANT)
 		end
-		if HitboxParams.VisualizeHitbox then
+		if isVisualized then
 			HitboxUtils.VisualizeHitbox(origin, HitboxParams, HitboxData)
 		end;
 		
 		local SpatialQueryResult: {BasePart}  = HitboxModule.QueryMethods[HitboxParams.Mode](HitboxData, HitboxParams.OverlapParams, origin)
 		if #SpatialQueryResult == 0 then return end
 		
-		if HitboxParams.Target == "Living" then
-			local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> Model
+		if hitTarget == "Entity" then
 			for _, part in SpatialQueryResult do
-				local model = searchFunc(part)
-				if not model then continue end
-				if Hits[model] then continue end
-				local hum = model:FindFirstChildOfClass("Humanoid")
-				if not hum then continue end
+				local entity: V? = searchFunc(part)
+				if not entity then continue end
+				if Hits[entity] then continue end
+				
 
 				HitCount += 1
-				Hits[model] = true
-				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Living>):Fire(hum)
+				Hits[entity] = true
+				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Entity, any>):Fire(entity)
 				if HitCount >= MaxHitCount :: number then
 					self:Stop()
 					return;
 				end
 			end
 
-		elseif HitboxParams.Target == "Object" then
+		elseif hitTarget == "Object" then
 
 			for _, part in SpatialQueryResult do
 				if Hits[part] then continue end
 
 				HitCount += 1
 				Hits[part] = true
-				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object>):Fire(part)
+				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object, nil>):Fire(part)
 				if HitCount >= MaxHitCount :: number then
 					self:Stop()
 					return;
@@ -220,8 +220,8 @@ end;
 	@param HitboxData -- Types.HitboxData<T> -- Data related to the hitbox such as Params
 	@param MaxHitCount number? -- The maximum whole number of hits the hitbox can do before stopping
 ]]
-function HitboxModule.StartOnce<T,U>(
-	self: Types.HitboxModuleInstance<T,U>,
+function HitboxModule.StartOnce<T, U, V>(
+	self: Types.HitboxModuleInstance<T,U,V>,
 	HitboxData  : Types.HitboxData<T>,
 	MaxHitCount    : number
 )
@@ -247,31 +247,26 @@ function HitboxModule.StartOnce<T,U>(
 	local SpatialQueryResult: {BasePart}?  = HitboxModule.QueryMethods[HitboxParams.Mode](HitboxData, HitboxParams.OverlapParams, origin)
 	if not SpatialQueryResult then return end
 		
-	if HitboxParams.Target == "Living" then
-		local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> Model
+	if HitboxParams.Target == "Entity" then
+		local searchFunc = HitboxParams.SearchFunction :: (BasePart) -> V?
 		for _, part in SpatialQueryResult do
-			local model = searchFunc(part)
-			if not model then continue end
-				if Hits[model] then continue end
-				local hum = model:FindFirstChildOfClass("Humanoid")
-				if not hum then continue end
+			local entity: V = searchFunc(part)
+			if not entity then continue end
+			if Hits[entity] then continue end
 
-				HitCount += 1
-				Hits[model] = true
-				(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Living>):Fire(hum)
-				if HitCount >= MaxHitCount :: number then
-					return;
-				end
+			HitCount += 1
+			Hits[entity] = true
+			(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Entity, any>):Fire(entity)
+			if HitCount >= MaxHitCount :: number then
+				return;
 			end
+		end
 
 		elseif HitboxParams.Target == "Object" then
 
 		for _, part in SpatialQueryResult do
-			if Hits[part] then continue end
-
 			HitCount += 1
-			Hits[part] = true
-			(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object>):Fire(part)
+			(self.OnHit :: Types.OnHitSignal<HitboxEnum.Box, HitboxEnum.Object, nil>):Fire(part)
 			if HitCount >= MaxHitCount :: number then
 				return;
 			end

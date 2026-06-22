@@ -18,13 +18,7 @@ local KeybindService = require(Services.KeybindService.KeybindService)
 local Utilities		 = require(UtilFolder.Utilities)
 
 local MovementHandler = {}
-
-
-local function TweenFOV(Multiplier : NumberValue, Value : number)
-	TweenService:Create(Multiplier, TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
-		["Value"] = Value;
-	}):Play()
-end
+MovementHandler.Sprinting = false
 
 function MovementHandler.SprintHandler(
 	StateMachine			: SharedTypes.StateMachine<"Idle" | "Ability">, 
@@ -42,8 +36,6 @@ function MovementHandler.SprintHandler(
 	local Root		: BasePart      = Character:WaitForChild("HumanoidRootPart")						   :: BasePart
 	local Animator  : Animator?  	= Hum:FindFirstChildWhichIsA("Animator")	   :: Animator
 	local MovementStats = Data.Stats :: {Speed : number, SprintSpeed : number, AnimationSpeed : number}
-	
-	--local SprintFOVMultiplier = Utilities:NewMultiplier(Character, "FieldOfView", "Sprint", 1)
 
 	local speedMultipliers = actorMultipliers.Speed
 	speedMultipliers:AddMultiplier("Sprint", 1)
@@ -54,7 +46,10 @@ function MovementHandler.SprintHandler(
 	for _, Step : "Step" | "step" in {"Step", "step"} do
 		MovementHandler.FootstepSounds(Animations.Run, FootstepSounds, Root, Step, Animations)
 	end
+	
+	MovementHandler.Sprinting = false
 	local alreadySprinted = false
+	
 	table.insert(Connections, RunService.RenderStepped:Connect(function()
 		local IsSprinting = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 		local Speed 		 : number  = Hum.MoveDirection.Magnitude
@@ -68,18 +63,20 @@ function MovementHandler.SprintHandler(
 			fovMultipliers:TweenMultiplier("Sprint", 1.15, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
 			speedMultipliers:ModifyMultiplier("Sprint", MovementStats.SprintSpeed / MovementStats.Speed)
 			alreadySprinted = true
+			MovementHandler.Sprinting = true
 			return
 		elseif StopSprintConditions and Hum.FloorMaterial ~= Enum.Material.Air and alreadySprinted then
-			print("bo")
 			fovMultipliers:TweenMultiplier("Sprint", 1, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
 			speedMultipliers:ModifyMultiplier("Sprint", 1)
 			Run:Stop()
 			alreadySprinted = false
+			MovementHandler.Sprinting = false
 			return
 		elseif Animations.Run.IsPlaying and StateMachine:IsState("Ability") or Hum.FloorMaterial == Enum.Material.Air and alreadySprinted then 
 			fovMultipliers:TweenMultiplier("Sprint", 1, 1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, true, true)
 			Run:Stop()
 			alreadySprinted = false
+			MovementHandler.Sprinting = false
 			return
 		end;
 	end))

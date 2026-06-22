@@ -16,7 +16,7 @@ local Types = require(Shared.Types)
 
 local RollModule = {}
 
-local AirDurationUntilRoll = 0.825
+local MinimumFallDistanceUntilRoll = 15
 
 --[[
 	Sets up the Spring for the given character.
@@ -39,35 +39,34 @@ function RollModule.Setup(MainCharacterClass: Types.ClientCharacterObject, Chara
 		RollTrack.Priority = Enum.AnimationPriority.Action4
 	end
 
-	local AirElapsed = 0
 	local WasAirborne = false
-	local ShouldRollOnLand = false
+	local HighestY = Root.Position.Y
 
-	return RunService.RenderStepped:Connect(function(DeltaTime)
+	return RunService.RenderStepped:Connect(function()
 		local Speed = Humanoid.MoveDirection.Magnitude
 		local IsAirborne = Humanoid.FloorMaterial == Enum.Material.Air
 
 		if IsAirborne then
-			WasAirborne = true
-			AirElapsed += DeltaTime
-
-			if AirElapsed >= AirDurationUntilRoll then
-				ShouldRollOnLand = true
+			if not WasAirborne then
+				HighestY = Root.Position.Y
 			end
-		else
-			-- it will do a roll on Land
-			if WasAirborne and ShouldRollOnLand and Speed > 0.5 then
-				ShouldRollOnLand = false
-				
-				Root:ApplyImpulseAtPosition(Root.CFrame.LookVector * 50, Root.Position)
 
-				if RollTrack then
-					RollTrack:Play()
+			HighestY = math.max(HighestY, Root.Position.Y)
+			WasAirborne = true
+		else
+			if WasAirborne then
+				local FallDistance = HighestY - Root.Position.Y
+
+				if FallDistance >= MinimumFallDistanceUntilRoll and Speed > 0.5 then
+					Root:ApplyImpulse(Root.CFrame.LookVector * 50)
+
+					if RollTrack then
+						RollTrack:Play()
+					end
 				end
 			end
 
 			WasAirborne = false
-			AirElapsed = 0
 		end
 	end)
 end

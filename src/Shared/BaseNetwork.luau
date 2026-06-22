@@ -40,6 +40,15 @@ Network.Character = Bytenet.defineNamespace("Character", function()
 					Type = Bytenet.string :: Types.CharacterType;
 				})
 			});
+			
+			-- Server-to-client packet to cancel the ability if it's ongoing
+			["CancelAbility"] = Bytenet.definePacket({
+				value = Bytenet.struct({
+					AbilityName = Bytenet.string,
+					CancelReason = Bytenet.optional(Bytenet.string)
+				})
+			});
+
 			---Packet for when a client requests
 			---to switch characters.
 			["Request Switch"]  = Bytenet.definePacket({

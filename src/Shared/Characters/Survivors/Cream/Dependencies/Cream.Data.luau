@@ -45,17 +45,23 @@ const CreamData = {
 
 	ADRENALINE_DURATION = 10;
 	ADRENALINE_COOLDOWN = 10;
-	ADRENALINE_SPEED = 20;
-
-	["Adrenaline Rush"] = {
+	ADRENALINE_NB_CHARGE = 1;
+	
+	["HealingPrayer"] = {
 		["State"]	 = {
 			AbilityDuration    	= 10;
 			PreserveAnimations 	= true;
-			WalkSpeed = CONFIG.ADRENALINE_SPEED;
 		} :: Types.UsingAbilityState;
 	};
 };
-
+CreamData.ADRENALINE_SPEED = CreamData.RUN_SPEED * 3; -- for 300% as in the doc
+CreamData["Adrenaline Rush"] = {
+	["State"]	 = {
+		AbilityDuration    	= 10;
+		PreserveAnimations 	= true;
+		WalkSpeed = CreamData.ADRENALINE_SPEED;
+	} :: Types.UsingAbilityState;
+};
 
 
 --[[
@@ -96,7 +102,7 @@ end;
 
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
-type AbilityAnimations = "Glide" | "AdrenalineRush"
+type AbilityAnimations = "Glide" | "AdrenalineRush" | "HealingPrayer"
 export type CreamAbilities = "Adrenaline Rush" | "Command" | "HealingPrayer"
 export type CreamAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 

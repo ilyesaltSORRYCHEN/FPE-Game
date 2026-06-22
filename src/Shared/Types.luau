@@ -25,14 +25,20 @@ export type CharacterActorMultipliers = {
 	FieldOfView: MultiplierTypes.Multiplier
 }
 
+type ActorInit<T,U,V> = {
+	UseAbility: (self: ActorInit<T,U,V>, characterObject: ClientCharacterObject<T,U,V>, abilityName: string) -> (),
+	CancelAbility: (self: ActorInit<T,U,V>, characterObject: ClientCharacterObject<T,U,V>, abilityName: string, cancelReason: string?) -> ()
+}
+
 export type ClientCharacterObject<Statenames, Stateobjects, AnimationTracks> = {
 	Camera	  		 : Camera;
 	Character 		 : Model;
 	Humanoid		 : Humanoid;
 	HumanoidRootPart : BasePart;
+	ActorInit        : ActorInit<Statenames, Stateobjects, AnimationTracks>,
 	StateMachine     : StateMachine<Statenames, Stateobjects>;
 	AnimationTracks  : AnimationTracks;
-	Animate	 		 : BetterAnimate.BetterAnimationInstance;
+	Animate	 		 : any; -- should eventually be changed into "BetterAnimationInstance"
 	ChronoPlayerEntity : Chrono.Entity,
 	ActorMultipliers   : CharacterActorMultipliers,
 	_janitor           : Janitor.Janitor

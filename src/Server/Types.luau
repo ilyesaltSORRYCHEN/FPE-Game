@@ -1,7 +1,9 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage") :: {Maps: any}
 
+local DamageTypes = require(ServerScriptService.Server.ServerSystems.DamagaService.Dependencies.DamageTypes)
 local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Types = require(ReplicatedStorage.Shared.Types)
 local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.Components.Types)
@@ -83,6 +85,7 @@ export type RuntimeCharacterObject = {
 	
 	Type 	 	  : Types.CharacterType;
 	ActorEntity         : jecs.Entity?; -- temporary
+	DamagableComponent     : DamageTypes.DamagableObject;
 	-- Health 		  : number;
 	---PRIVATE: 
 	-- _connections  : {RBXScriptConnection};

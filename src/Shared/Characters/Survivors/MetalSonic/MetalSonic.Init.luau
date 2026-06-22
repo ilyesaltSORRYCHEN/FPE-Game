@@ -15,6 +15,9 @@ local TweenService		= game:GetService('TweenService')
 local Shared            = ReplicatedStorage.Shared
 
 local Assets = Shared.Assets
+local Packages = Shared.Packages
+local UtilFolder = Shared.Utilities
+
 local Sounds = Assets.Sounds
 
 local MetalSonic = script.Parent
@@ -31,11 +34,13 @@ local Network      = require(Dependencies["MetalSonic.Network"])
 const CONFIG	   = require(Dependencies["MetalSonic.Config"])
 
 local Types        = require(Shared.Types)
-local AbilityUtils = require(Shared.Utilities.AbilityUtilities)
+local AbilityUtils = require(UtilFolder.AbilityUtilities)
 local BaseNetwork  = require(Shared.BaseNetwork)
-local jecs              = require(Shared.Packages.Jecs.jecs)
-local SoundUtilities	= require(Shared.Utilities.SoundUtilities)
-local Utilities	        = require(Shared.Utilities.Utilities)
+local jecs              = require(Packages.Jecs.jecs)
+local Signal        = require(Packages.Signal)
+local SoundUtilities	= require(UtilFolder.SoundUtilities)
+local Utilities	        = require(UtilFolder.Utilities)
+local SprintHandler = require(Shared.ClientSystems.MotionHandlers.BaseMovement.BaseMovement)
 
 local TurningToMouse = false
 
@@ -247,6 +252,20 @@ function MetalSonicInit:Init(characterClassObject : ClientMetalSonicObject, anim
 	
 	MetalSonicInit.RepairIndex = 0
 	MetalSonicInit.IsRepairing = false
+	
+	self.Connections.Sprint = RunService.RenderStepped:Connect(function()
+		if not SprintHandler.Sprinting then
+			BaseNetwork.Utilities.packets.VFX.send({
+				Origin = Character.VFX.Rocket;
+				EmitAmount = false;
+			})
+			return
+		end
+		BaseNetwork.Utilities.packets.VFX.send({
+			Origin = Character.VFX.Rocket;
+			EmitAmount = true;
+		})
+	end)
 	
 	self.Connections.Turning = RunService.RenderStepped:Connect(function()
 		if TurningToMouse then

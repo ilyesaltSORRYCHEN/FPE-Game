@@ -15,7 +15,6 @@ local SharedCharacters = Shared.Characters
 
 ---local CharacterUtils	= require(Dependencies.CharacterServiceUtils)
 local CharacterManager = require(script.Parent.CharacterManager)
-local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Entity = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Entity)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
 local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
@@ -30,7 +29,7 @@ local Characters		= require(Server.Characters.CharacterRegistry)
 local CharacterConfig	= require(Server.Characters.Config)
 local CharacterSystemsManager = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.CharacterSystemsManager)
 local ServerComponents = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.ServerComponents)
-local HurtboxService = require(ServerScriptService.Server.ServerSystems.HurtboxService.HurtboxService)
+local DamageService = require(ServerScriptService.Server.ServerSystems.DamagaService.DamageService)
 local CharacterService_ServerDefaultStates = require(Dependencies.ServerDefaultStates)
 
 ---TODO:local EffectService		= require(Server.ServerSystems.StatusEffectService.EffectService)
@@ -74,33 +73,42 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 
 	--Data:Init
 	---Now, lets link the characters
-	local NewCharacter = CharacterCreator.SetCharacter(Player, Data)
-	NewCharacter:SetAttribute("Character", CharacterName)
-	NewCharacter:SetAttribute("Type", Data.Type)
+	local newCharacter = CharacterCreator.SetCharacter(Player, Data)
+	newCharacter:SetAttribute("Character", CharacterName)
+	newCharacter:SetAttribute("Type", Data.Type)
 
-	-- Add chrono player entity
-	NewCharacter.Archivable = true
-	if not NewCharacter.PrimaryPart then
-		NewCharacter.PrimaryPart = NewCharacter:FindFirstChild("HumanoidRootPart") :: BasePart
-	end
-
-	local ChronoPlayerEntity = Entity.new("PLAYER", NewCharacter, nil, NewCharacter:GetPivot())
-	Entity.SetNetworkOwner(ChronoPlayerEntity, Player)
-	
-	-- Add the player's hurtbox (to be used for lag comepensation)
-	CharacterInstance._hurtboxId = HurtboxService:AddPlayerHurtbox(NewCharacter, ChronoPlayerEntity)
+	newCharacter:WaitForChild("HumanoidRootPart", 6) -- Wait for hrp to load
+	newCharacter.PrimaryPart = newCharacter:FindFirstChild("HumanoidRootPart") :: BasePart
 
 	-- Construct Janitor
 	local Janitor = Janitor.new()
 
+	-- Add chrono player entity
+	newCharacter.Archivable = true
+	local chronoPlayerEntity = Entity.new("PLAYER", newCharacter, nil, newCharacter:GetPivot())
+	Entity.SetNetworkOwner(chronoPlayerEntity, Player)
+	
+	-- Add the player's damagable component and hurtbox (to be used for lag comepensation)
+	local damagableComponent, hurtboxId = DamageService.CreatePlayerDamagableObject(Data.MaxHealth or 100, newCharacter, chronoPlayerEntity)
+	local humanoid = newCharacter:FindFirstChild("Humanoid") :: Humanoid
+
+	damagableComponent.OnDamageTaken:Connect(function(damageTaken: number)
+		humanoid:TakeDamage(damageTaken)
+	end)
+
+	Janitor:Add(damagableComponent)
+
 	-- Set some stuff
 	CharacterInstance.Player    = Player
-	CharacterInstance.Character = NewCharacter
+	CharacterInstance.Character = newCharacter
 	CharacterInstance.CharacterName = CharacterName
 	CharacterInstance.Type = Data.Type
-	CharacterInstance.Multipliers = NewCharacter:FindFirstChild("Multipliers") :: Folder
+	CharacterInstance.Multipliers = newCharacter:FindFirstChild("Multipliers") :: Folder
 	CharacterInstance.Janitor = Janitor
-	CharacterInstance._chronoPlayerEntity = ChronoPlayerEntity
+	CharacterInstance.DamagableComponent = damagableComponent
+
+	CharacterInstance._chronoPlayerEntity = chronoPlayerEntity
+	CharacterInstance._hurtboxId = hurtboxId
 
 	-- Initialize the actor
 	assert(ActorClass, `Actor with the type {Data.Type} and name {CharacterName} does not exist`)
@@ -112,7 +120,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	if ActorClass.GetStates then 
 		statemachine:CreateStates(ActorClass.GetStates(), INITIAL_STATE)
 	else 
-		statemachine:CreateStates(CharacterService_ServerDefaultStates.GetStates(statemachine, NewCharacter) , INITIAL_STATE)
+		statemachine:CreateStates(CharacterService_ServerDefaultStates.GetStates(statemachine, newCharacter) , INITIAL_STATE)
 	end;
 
 	CharacterInstance.StateMachine = statemachine
@@ -169,7 +177,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		end;
 	]]
 	
-	local Hum : Humanoid = NewCharacter:FindFirstChildWhichIsA("Humanoid") :: Humanoid
+	local Hum : Humanoid = newCharacter:FindFirstChildWhichIsA("Humanoid") :: Humanoid
 	
 	local Config = require((SharedCharacters :: any)[`{Data.Type}s`][CharacterName].Dependencies[`{CharacterName}.Config`]) :: Types.CharacterConfig
 	
@@ -187,10 +195,9 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 
 	local self = setmetatable(CharacterInstance, CharacterService) :: (ServerTypes.RuntimeCharacterObject)
 
-	Player.CharacterRemoving:Once(function()
-		if self._isDestroyed then return end
+	Janitor:Add(Player.CharacterRemoving:Once(function()
 		self:Destroy()
-	end)
+	end))
 
 	return self
 end;
@@ -201,7 +208,7 @@ end;
 ]]
 function CharacterService.Destroy(self: ServerTypes.RuntimeCharacterObject)
 	if self._isDestroyed then
-		warn("Tried to destroy 2 times")
+		warn(debug.traceback(`Tried to destroy twice`))
 		return
 	end
 	self._isDestroyed = true
@@ -213,6 +220,7 @@ function CharacterService.Destroy(self: ServerTypes.RuntimeCharacterObject)
 	if self._chronoPlayerEntity then
 		Entity.Destroy(self._chronoPlayerEntity)
 	end
+	CharacterManager._activeCharacterInstances[self.Player.UserId] = nil
 end
 
 function CharacterService.SetNetworkOwner(self: ServerTypes.RuntimeCharacterObject, Player: Player?)

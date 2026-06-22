@@ -36,6 +36,7 @@ local Dependencies = Manager.Dependencies
 local UserInterface	= Client.UserInterface
 
 
+local BaseNetwork = require(ReplicatedStorage.Shared.BaseNetwork)
 local Holder = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Holder)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
 local MultiplierService = require(ReplicatedStorage.Shared.Services.MultiplierService.MultiplierService)
@@ -46,7 +47,6 @@ local Settings = require(UserInterface.Settings.Init)
 
 local Types		     = require("../ClientCharacterManager/ClientCharacterTypes")
 local CharacterData  = require(Dependencies.CharacterData) :: {[Types.CharacterType] : {[Types.CharacterName] : any}}
-local Multipliers = require(Dependencies.Multipliers)
 local RollModule = require(Dependencies.RollModule)
 
 
@@ -132,7 +132,8 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	local ActorConfig = require(ActorDependencies:FindFirstChild(`{CharacterName}.Config`)) :: Types.CharacterConfig
 
 	Character.Archivable = true
-
+	Character.PrimaryPart = Root
+	
 	---Creating objects & loading animations/modules
 	local ChronoPlayerEntity   = Holder.GetEntityFromPlayer(Player)
 	while ChronoPlayerEntity == nil do
@@ -184,6 +185,7 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 		--end
 	end;
 	
+
 	InGameUI.Update(true, InputTrackObjects)
 	Settings.EnableButton(true)
 
@@ -194,6 +196,7 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 	CharacterObject.Camera			= Cam 
 	CharacterObject.AnimationTracks	= Tracks :: BetterAnimate.AnimationTracks<>
 	CharacterObject.ChronoPlayerEntity = ChronoPlayerEntity
+	CharacterObject.ActorInit = ActorInit
 
 	Cam.CameraSubject = Humanoid
 	
@@ -259,7 +262,6 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 		Settings.EnableButton(false)
 		MainClass.Destroy()
 		Utilities.DisconnectConnections(ActorConnections)
-		ActorMultipliers:Disconnect()
 		if RollActor then
 			RollActor:Disconnect()
 		end
@@ -284,8 +286,8 @@ function MainClass.Destroy()
 	return
 end;
 
-function MainClass.GetCharacterObject()
-	return MainClass.MainCharacter
+function MainClass.GetCharacterObject(): SharedTypes.ClientCharacterObject<any,any,any>
+	return MainClass.MainCharacter :: SharedTypes.ClientCharacterObject<any,any,any>
 end
 
 export type MainCharacterClass = typeof(MainClass)
