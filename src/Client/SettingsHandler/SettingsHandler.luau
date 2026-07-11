@@ -141,16 +141,16 @@ end;
 
 
 --[[
-	Returns a given setting.
+	Returns a setting
 ]]
 function SettingsHandler:Get(settingName : SettingName, secondaryValue : KeybindName?) : (any)
-	local FinalValue = SettingsHandler._settings[settingName]
+	local finalValue = SettingsHandler._settings[settingName]
 
 	if secondaryValue then
-		FinalValue = FinalValue[secondaryValue]
+		finalValue = finalValue[secondaryValue]
 	end
 
-	return FinalValue :: (any);
+	return finalValue :: (any);
 end;
 
 

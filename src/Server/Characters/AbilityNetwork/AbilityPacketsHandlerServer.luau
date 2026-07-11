@@ -27,21 +27,44 @@ local Handler = {}
     @param AbilityData: T -- The struct containing relative data from the client to be used by the server for the ability e.g. mouse position
     @param AbilityConfig Types.AbilityData -- Contains data relevant to an ability such as the cooldown when it begins, and how long it lasts
 ]]
-
 function Handler.CreateAbilityListener<T>(CharacterObject: ServerTypes.RuntimeCharacterObject, AbilityPacket: types.Packet<Ability<T>>, AbilityConfig: ServerTypes.AbilityConfig)
 
-    local function CallbackPasser(StartAbilityCallback: (AbilityData: T) -> (), StopAbilityCallback: ((AbilityData: T) -> ())?, ValidateAbilityCallback: ((AbilityData: T) -> (boolean))?)
+    local function CallbackPasser(StartAbilityCallback: (AbilityData: T, AbilityContext: ServerTypes.AbilityContext) -> (), StopAbilityCallback: ((AbilityData: T) -> ())?, ValidateAbilityCallback: ((AbilityData: T) -> (boolean))?, DestroyAbilityCallback: (() -> ())?)
+        local abilityName = AbilityConfig.AbilityName
+        local abilityCooldown = AbilityConfig.Cooldown
+
+        local cooldownTable = CharacterObject.Cooldowns
+        local stateMachine = CharacterObject.StateMachine
+
+        local function setCooldown()
+            local timeNow = workspace:GetServerTimeNow()
+            cooldownTable[abilityName] = timeNow + abilityCooldown
+        end
+
+        local function setDuration(duration: number)
+            stateMachine:SetDuration(duration)
+        end
+
+        local function stopAbility()
+            print("stopping ability")
+            CharacterObject.StateMachine:Switch("Idle") -- This will invoke the OnSwitched callback in line 103
+        end
+
+        local abilityContext: ServerTypes.AbilityContext = {
+            SetCooldown = setCooldown,
+            StopAbility = stopAbility,
+            SetDuration = setDuration
+        }
 
         local function OnEvent(AbilityStruct: Ability<T>, Player: Player)
             local timeNow = workspace:GetServerTimeNow()
-            local abilityName = AbilityConfig.AbilityName
-            local abilityCooldown = AbilityConfig.Cooldown
             local abilityData = AbilityStruct.AbilityData
 
             -- Do some basic validation which are required for every move
-            if Player.Character == nil then return end
+            if Player.Character == nil then return end -- Player must have a character
             local charObj = CharacterManager.GetCharacterFromPlayer(Player) :: ServerTypes.RuntimeCharacterObject
-            if charObj ~= CharacterObject then return end
+            if charObj ~= CharacterObject then return end -- Character object must equal the character object for which this ability was assigned
+            if not Player.Character:FindFirstChild("Humanoid") or not Player.Character:FindFirstChild("HumanoidRootPart") then return end
             -- Check if the validation provided is true
             if ValidateAbilityCallback then
                 local isValid = ValidateAbilityCallback(abilityData)
@@ -51,39 +74,47 @@ function Handler.CreateAbilityListener<T>(CharacterObject: ServerTypes.RuntimeCh
                 end
             end
             -- Check if the ability state can be entered
-            local enterSuccess = CharacterObject.StateMachine:Switch("Ability", AbilityConfig)
+            local enterSuccess = charObj.StateMachine:Switch("Ability", AbilityConfig)
             if not enterSuccess then return end
-			
 			-- Check if the ability isn't on cooldown
-            local cooldownTable = CharacterObject.Cooldowns
             if cooldownTable[abilityName] ~= nil then
                 -- If the ability is still on cooldown, END
                 if timeNow < cooldownTable[abilityName] then
-                    print("On cooldown")
+                    print(`On cooldown for {cooldownTable[abilityName] - timeNow} seconds`)
                     return;
                 end
-                -- Otherwise start the cooldown
-                cooldownTable[abilityName] = timeNow + abilityCooldown
+                -- Otherwise start the cooldown (if it's automatic)
+				if not AbilityConfig.IsManualSetCooldown then
+                    cooldownTable[abilityName] = timeNow + abilityCooldown
+                end
             else
-                cooldownTable[abilityName] = timeNow + abilityCooldown
+                if not AbilityConfig.IsManualSetCooldown then
+                    cooldownTable[abilityName] = timeNow + abilityCooldown
+                end
             end
 
             print("Starting ability", abilityName)
 
             -- Update the hurtboxes based on the caller's data
-            HurtboxService:Update(CharacterObject._hurtboxId, AbilityStruct.ClientData)
+            HurtboxService:Update(charObj._hurtboxId, AbilityStruct.ClientData)
 
             -- Execute the call back
-            StartAbilityCallback(abilityData)
+            StartAbilityCallback(abilityData, abilityContext)
 
             -- If the state changes while ability is ongoing, stop the ability
             if not StopAbilityCallback then return end
-            CharacterObject.StateMachine.OnSwitched:Once(function(nextState: Types.State)
+            charObj.StateMachine.OnSwitched:Once(function(nextState: Types.State)
                 StopAbilityCallback(abilityData)
             end)
         end
+
 		local disconnectFunc = AbilityPacket.listen(OnEvent)
+
         CharacterObject.Janitor:Add(disconnectFunc)
+        if DestroyAbilityCallback then
+            CharacterObject.Janitor:Add(DestroyAbilityCallback)
+        end
+        
     end
 
     return CallbackPasser 

@@ -42,6 +42,7 @@ function MapsService:Init()
 		local NewMapInfo = require(NextMapFolder.Init) :: ServerTypes.MapInfo
 
 		SurfaceGui.Map.Text = NewMapInfo.DISPLAY_NAME or workspace:GetAttribute("NextMap")
+		SurfaceGui.Render.Image = NewMapInfo.RENDER or ""
 	end
 	
 	UpdateNextMap()
@@ -79,7 +80,9 @@ function MapsService:New()
 	task.spawn(function()
 		task.delay((Data.LoadDuration :: number) + 5, function()
 			if not workspace:GetAttribute("Solo") then
-				Data.Audio.Ambience:Play()
+				local Ambience = Data.Audio.Ambience
+				Ambience.Looped = true
+				Ambience:Play()
 			end
 		end)
 		

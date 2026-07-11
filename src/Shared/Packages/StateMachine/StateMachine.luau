@@ -3,18 +3,15 @@
 
 --[[
 	Finite state machine.
-	Made by some guy I forgot, functionality added by psych(bread)
 ]]
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Signal = require(ReplicatedStorage.Shared.Packages.Signal)
-local Types  = require(script.Parent.Components.Types)
+local Types  = require(script.Parent.StateMachineTypes)
 
 --[[
-	(not on visual studio code so cant do example part properly)
-	Example use: 
-	
-	Each state has a name, an enter function to validate switching to that state, and a started state. Completed and Exit are unnecessary.
-	local States = {
+
+	Each state has a name, an enter function to  switching to that state, and a started state. Completed and Exit are not required for a state machine.
+	local states = {
 		{
 		Name = "Idle",
 		
@@ -28,17 +25,17 @@ local Types  = require(script.Parent.Components.Types)
 		
 		Started = function(...)
 		
-		end
-		
+		end;
+		Duration = 0
 		}
 	
 	}
 	
 	
 	
-	local Statemachine  = StateManager.New()
+	local myStateMachine  = StateMachineClass.New()
 
-	Statemachine:CreateStates(States, "Idle")
+	myStateMachine:CreateStates(states, "Idle")
 	
 	RunService.RenderStepped:Connect(function()
 		Statemachine:Update()
@@ -46,27 +43,32 @@ local Types  = require(script.Parent.Components.Types)
 
 ]]
 
-local StateMachines = {}
+local StateMachineClass = {}
 
-type State = Types.State
 
 --[[
 	Constructor
 	@return returns a statemachine object.
 ]]
-function StateMachines.new(): (Types.StateMachine)
-	local StateMachine  = setmetatable({CurrentState = "", States = {}, Paused = false, _duration = 0, OnSwitched = Signal.new()}, {__index = StateMachines})
+function StateMachineClass.new(): (StateMachine)
+	local statemachine  = setmetatable({
+		CurrentState = "", 
+		States = {},
+		OnSwitched = Signal.new(),
+		Destroying = Signal.new(),
+		_duration 	  = 0,
+		_creationtime = workspace:GetServerTimeNow()
+		}, {__index = StateMachineClass})
 	
-	return StateMachine :: (Types.StateMachine);
+	return statemachine;
 end;
 
 
 --[[
-	Switch with a guard clause
-	@param self - dear god am I gonna specify what self is in every method? YOU KNOW WHAT IT IS.
-	@param Next_State_Name - The name of the next state;
+	DEPRECATED:
+    Never used/redundant abstraction
 ]]
-function StateMachines.GuardClauseSwitch(self : Types.StateMachine, Next_State_Name: string) 
+@deprecated function StateMachineClass.GuardClauseSwitch(self : StateMachine, Next_State_Name: string) 
 	if self.CurrentState ~= Next_State_Name then 
 		self:Switch(Next_State_Name)
 	end;
@@ -74,14 +76,12 @@ end;
 
 
 --[[
-	Create the states.
-	@param self - Fuck this.
-	@param States - The input states for the statemachine.
-	@param InitialStateName - The initial state.
+	Feed states into the state machine
+	should only be called once per state machine.
 ]]
-function StateMachines.CreateStates(self : Types.StateMachine, States: {State}, InitialStateName: string): ()
-	for _, StateObject : any in States do 
-		self.States[StateObject.Name] = StateObject
+function StateMachineClass.CreateStates(self : StateMachine, States: {State}, InitialStateName: string): ()
+	for _, state in States do 
+		self.States[state.Name] = state
 	end;
 	self._starttime   = workspace:GetServerTimeNow()
 	
@@ -91,86 +91,102 @@ end;
 
 
 --[[
-	Returns whether the statemachine is inside of the given state.
-	@param self  - jjfzl;kcxjxl;zkmlbkmzgflkmzfd.
-	@param State - A given state.
+	Returns whether the state machine is inside of a state.
 ]]
-function StateMachines.IsState(self : Types.StateMachine, State:string): (boolean)
-	return (self.CurrentState == State) :: (boolean);
+function StateMachineClass.IsState(self : StateMachine, state : string): (boolean)
+	return (self.CurrentState == state ) ;
 end;
 
 
 --[[
-	Switch the statemachines state. Varargs are arguments that will be passed to the next states Started() function
-	@param Next_State_Name - The name of the next state.
+	Switch the statemachines state. Varargs are arguments
+	that will be passed to the next states Enter() and Started().
 ]]
-function StateMachines.Switch<T...>(self : Types.StateMachine, Next_State_Name: string, ExtraData: any?): (boolean)
-	local Next_State:State 	  		= self.States[Next_State_Name]
-	if not Next_State then print(`No state named {Next_State}`); return false; end
+function StateMachineClass.Switch<T...>(self : StateMachine, nextStateName: string, stateData: any?): (boolean)
+	local nextState = self.States[nextStateName]
+	if not nextState then ---prevent switching to a nonexistent state to avoid runtime errors
+		print(`No state named {nextState}`);
+		return false; 
+	end;
 
-	local Old_State_Name :string 		 = self.CurrentState 		   :: string
-	local Old_State		 :State 		 = self.States[Old_State_Name] :: State
+	local oldStateName  = self.CurrentState 		   
+	local oldState		= self.States[oldStateName] 
 	
 	
 	local valid : boolean
-	local GivenData = ExtraData or nil
 	
-	if Next_State.Enter then
-		valid = Next_State.Enter(Old_State :: State, GivenData) 
+	---Enter returns a boolean that the rest of the functon uses to iterate to the state
+	if nextState.Enter then
+		valid = nextState.Enter(oldState, stateData) 
 	end
+	
+	
 	if valid then 
-		local exitFunc = self.States[self.CurrentState].Exited
+		---check for an exit function
+		local exitFunc = self.States[oldStateName].Exited
 		if exitFunc then
-			exitFunc(Next_State)
-		end
-
-		self.CurrentState = Next_State.Name
-		self._duration 	  = Next_State.Duration
+			exitFunc(nextState)
+		end;
+		
+		---update these values immediately after valid is true to avoid any race conditions
+		self.CurrentState = nextState.Name
+		self._duration 	  = nextState.Duration
 		
 		self._starttime   = workspace:GetServerTimeNow()
-		
-		self.OnSwitched:Fire(Next_State)
-		if Next_State.Started then
-			Next_State.Started(GivenData)
-		end
+		self.OnSwitched:Fire(nextState)
+		if nextState.Started then
+			nextState.Started(stateData)
+		end;
 	else 
-		self.CurrentState = Old_State_Name
+		self.CurrentState = oldStateName
 	end;
 	
 	return valid
 end;
 
 --[[
+	Set the duration of the state machine
+	@param duration number -- The amount of seconds until the state has been completed. If set to 0, it will go on infinitely
+]]
+function StateMachineClass.SetDuration(self: StateMachine, duration: number)
+	self._duration = duration
+end
+
+--[[
 	Update the state machine. Must be inside of a runservice loop. 
 	@param self - the state machine object.
 ]]
-function StateMachines.Update(self: Types.StateMachine)
-	
+function StateMachineClass.Update(self: StateMachine)
+	---_duration being 0 means that the StateMachine should stay in that state
+	---until the host calls Switch()
 	if self._duration == 0 then return end
+	---guard clause to prevent a massive amount of runtime errors in the 
+	---event that there's no CurrentState because this method is called through a per-frame callback
 	if self.CurrentState == nil then return end
 	
-	local ActualNow = workspace:GetServerTimeNow() 
-	local Elapsed   = ActualNow - self._starttime 
-	if Elapsed > self._duration then 
-		local Current_State:State = self.States[self.CurrentState]
+	local now = workspace:GetServerTimeNow() 
+	local elapsed   = now - self._starttime 
+	if elapsed > self._duration then 
+		local currentState = self.States[self.CurrentState]
 		
-		if Current_State.Completed then 
-			Current_State.Completed()
+		if currentState.Completed then 
+			currentState.Completed()
 		end;
 	end;
-	
 end;
 
 
 --[[
 	Destroy the statemachine, just clears the object hash table.
 ]]
-function StateMachines:Destroy()
-	for key, val : any in self  do 
-		self[key] = nil
-	end;
+function StateMachineClass.Destroy(self : StateMachine)
+	local stateMachineLifetime = workspace:GetServerTimeNow() - self._creationtime :: number
+	self.Destroying:Fire(stateMachineLifetime)
+	table.clear(self)
 end;
 
+type State		  = Types.State
+type StateMachine = Types.StateMachine
 
 
-return StateMachines
+return StateMachineClass

@@ -1,37 +1,42 @@
 --!strict
+--!optimize 2
 
 local Abilities = {}
 
-function Abilities.Update(Frame : Frame, GivenAbilities) : {Frame}
-	local NewAbilityButtons = {} :: {Frame}
+--[[
+	@param abilities - Abilities as returned by Abilities/Actor:GetAbilities()
+]]
+function Abilities.Update(frame : Frame, abilities) : {Frame}?
+	local abilityButtons = {} :: {Frame}
 	
-	for _, OldButton : Frame in Frame:GetChildren() do
-		if OldButton:IsA("Frame") then
-			OldButton:Destroy()
+	for _, oldButton : Frame in frame:GetChildren() do
+		if oldButton:IsA("Frame") then
+			oldButton:Destroy()
 		end
 	end
 	
-	if GivenAbilities then
-		for _, NewInput : AbilityBinds in GivenAbilities do
-			if NewInput.Name ~= "MainAttack" then
-				local AbilityName = NewInput.Name
+	if abilities then
+		for _, newInput : AbilityBinds in abilities do
+			if newInput.Name ~= "MainAttack" then
+				local AbilityName = newInput.Name
 				local Button = script.AbilityButton:Clone()
 				
-				Button.Parent = Frame
+				Button.Parent = frame
 				Button.Name = AbilityName
 				Button.AbilityName.Text = AbilityName
-				Button.Keybind.Text = NewInput.Keybind
+				Button.Keybind.Text = newInput.Keybind
 				
-				for _, InputObject in NewInput.InputObjects do
+				for _, InputObject in newInput.InputObjects do
 					InputObject.UIButton = Button.Button
 				end
 				
-				table.insert(NewAbilityButtons, Button)
+				table.insert(abilityButtons, Button)
 			end
 		end
 		
-		return NewAbilityButtons
+		return abilityButtons
 	end
+	return nil
 end
 
 type AbilityBinds = {

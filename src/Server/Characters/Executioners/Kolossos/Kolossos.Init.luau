@@ -1,6 +1,7 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local KolossosFolder = ReplicatedStorage.Shared.Characters.Executioners.Kolossos
+local Kolossos_Network = require(ReplicatedStorage.Shared.Characters.Executioners.Kolossos.Dependencies["Kolossos.Network"])
 local ServerTypes = require(game.ServerScriptService.Server.Types)
 local KolossosModels = KolossosFolder:FindFirstChild("Models") :: Folder
 

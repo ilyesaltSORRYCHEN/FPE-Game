@@ -72,11 +72,8 @@ function SoundServices.PlaySound(Origin : BasePart?, Sound: Sound | Folder, Play
 		end;
 
 	elseif Sound:IsA("Sound") then  
-
-		print(debug.traceback(`No origin provided.`))
 		SoundToPlay = Sound
 	elseif Sound:IsA("Folder") then 
-
 		SoundToPlay = FolderSoundHandler(Sound);
 	end;
 

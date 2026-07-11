@@ -30,11 +30,11 @@ for Type, IsEXE in pairs({["Survivor"] = false, ["Executioner"] = true}) do
 					local fxObjects = require(charInit.GetFxModule()) :: any
 					FxService.Init(Character.Name, fxObjects)
 				else
-					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name}`)
+					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name} on the client`)
 				end
 			else
 				if IS_DEBUG then
-					warn(`No .GetFxModule() method exists for {Character.Name}.Init`)
+					warn(`No .GetFxModule() method exists for {Character.Name}.Init on the client`)
 				end
 			end
 			

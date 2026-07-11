@@ -3,13 +3,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage") :: {Maps: any}
 
-local DamageTypes = require(ServerScriptService.Server.ServerSystems.DamagaService.Dependencies.DamageTypes)
+local DamageTypes = require(ServerScriptService.Server.ServerSystems.DamageService.Dependencies.DamageTypes)
 local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Types = require(ReplicatedStorage.Shared.Types)
-local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.Components.Types)
+local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.StateMachineTypes)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
 local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
-local bool = require(ReplicatedStorage.Shared.Packages["ByteNet-Max"].Bytenet.dataTypes.bool)
+local MultiplierTypes = require(ReplicatedStorage.Shared.Services.MultiplierService.Dependencies.MultiplierTypes)
 
 export type CharacterData<SkinNames = "Default"> = {
 	---Ok; skin packs are just a table holding references
@@ -37,6 +37,7 @@ export type DefaultCharacter = {
 	GetData: () -> (DefaultCharacterData),
 	GetStates: () -> ({StateMachineTypes.State}),
 	GetAbilityModules: () -> ({ModuleScript}),
+	GetFxModule: () -> (ModuleScript),
 
 	InitActor: (jecs.World) -> (jecs.Entity)
 }
@@ -81,18 +82,17 @@ export type RuntimeCharacterObject = {
 	StateMachine  : StateMachineTypes.StateMachine;
 	Cooldowns     : {[string]: number};
 
-	Multipliers : Folder;
+	Initializing  : boolean,
 	
 	Type 	 	  : Types.CharacterType;
-	ActorEntity         : jecs.Entity?; -- temporary
+	ActorEntity         : jecs.Entity?; -- temporary optional
+
 	DamagableComponent     : DamageTypes.DamagableObject;
-	-- Health 		  : number;
-	---PRIVATE: 
-	-- _connections  : {RBXScriptConnection};
-	-- _now 		  : number
+	DamageSourceComponent  : DamageTypes.DamageSource<RuntimeCharacterObject>,
+	
 	Janitor         : Janitor.Janitor;
 
-	SetNetworkOwner : (Player?) -> (),
+	SetNetworkOwner : (RuntimeCharacterObject, Player?) -> (),
 	Destroy         : (RuntimeCharacterObject) -> ();
 
 	_chronoPlayerEntity : Chrono.Entity,
@@ -100,11 +100,36 @@ export type RuntimeCharacterObject = {
 	_isDestroyed        : boolean
 };
 
-export type AbilityConfig = {
-	AbilityName: string,           -- Name of the ability
-	Cooldown: number,              -- Cooldown after the ability has been used
-	Duration: number?              -- How long the ability lasts 
+-- Ability stuff will be moved to shared
+
+type function verifyBooleanType(t: type)
+	if t == types.singleton(true) or t == types.singleton(false) then
+		return t
+	end
+	error("Type must either be true or false")
+end
+
+type function verifyIsFalse(t: type, t2: type)
+	if t2 == types.singleton(false) then
+		return t
+	end
+	return types.singleton(nil)
+end
+
+export type AbilityConfig<T = false> = {
+	AbilityName: string,                         -- Name of the ability (must be unique)
+	Cooldown: verifyIsFalse<number, T>,          -- Cooldown after the ability has been used
+	Duration: number?,                           -- How long the ability lasts 
+	IsManualSetCooldown: verifyBooleanType<T>?    -- Whether setting the cooldown will be handled manually or not
 }
+
+export type AbilityContext = {
+	SetCooldown: (number) -> (),
+	StopAbility: () -> (),
+	SetDuration: (number) -> ()
+}
+
+export type DamageSourceTypes = DamageTypes.DamageSourceTypes
 
 export type LightingProperties = {
 	--// APPEARANCE

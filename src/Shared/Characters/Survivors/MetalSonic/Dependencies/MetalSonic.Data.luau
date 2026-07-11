@@ -10,88 +10,90 @@ local Shared            = ReplicatedStorage.Shared
 
 
 ---Dependencies
-const CharacterEcs = Shared.Characters.CharactersEcs
-local Components   = require(CharacterEcs.Components.Components) 
+const Characters = Shared.Characters
 local Types		   = require(Shared.Types)
-local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["MetalSonic.Config"])
 
-
-local CharacterFolder = script.Parent.Parent
-local MetalSonicSounds = CharacterFolder.Sounds
-
-
-const WORLD             = jecs.world()
-const METALSONIC_ENTITY   = WORLD:entity()
-const ABILITIES 		= {"Charge"; "Self-Repair"}
+const ABILITIES 		= {"Charge"; "Orb"; "Self-Repair"}
 
 local MetalSonicData = {
 	["Charge"] = {
-		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
+		["Windup State"] = {
+			StunDuration = 1
+		} :: Types.StunStateData;
+		["Endlag State"] = {
+			StunDuration = 2;
+		} :: Types.StunStateData;
 		["State"]	 = {
 			WalkSpeed = CONFIG.CHARGE_SPEED;
 			AbilityDuration    = CONFIG.CHARGE_DURATION;
 			PreserveAnimations = true;
-		} :: Types.UsingAbilityState;
+			IgnoreMultipliers  = true
+		} :: Types.AbilityStateData;
+		["Flash"] = {Color = {
+			Fill    = Color3.new(1, 0.117647, 0);
+			Outline = Color3.new(1, 1, 1)
+		};
+			Tween = {
+				FadeTime = 1
+			};
+			Transparency = {
+				Fill    = 0;
+				Outline = 0
+			}};
+		["Wall"] = {Color = {
+			Fill    = Color3.new(0.211765, 0.211765, 0.211765);
+			Outline = Color3.new(1, 1, 1)
+		};
+			Tween = {
+				FadeTime = 0.25
+			};
+			Transparency = {
+				Fill    = 0;
+				Outline = 0
+			}}
 	};
 	["Repair"] = {
-		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.REPAIR_INTERVAL * CONFIG.REPAIR_MAX;
 			PreserveAnimations = true;
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
+		["Flash"] = {
+			Color = {
+				Fill    = Color3.new(0, 1, 0);
+				Outline = Color3.new(1, 1, 1)
+			};
+			Tween = {
+				FadeTime = 0.75
+			};
+			Transparency = {
+				Fill    = 0;
+				Outline = 0
+			}
+		}
+	};
+	["Orb"] = {
+		["State"]	 = {
+			AbilityDuration    = CONFIG.ORBSTARTUP;
+			PreserveAnimations = true;
+		} :: Types.AbilityStateData;
 	};
 };
 
 
 
---[[
-    Sets all component data
-]]
-function MetalSonicData.construct(root : BasePart, animationTracks : MetalSonicAnimationTracks)
-	local Charge = MetalSonicData.Charge
-
-	MetalSonicData.Entity = METALSONIC_ENTITY
-	MetalSonicData.World  = WORLD
-	
-	WORLD:set(METALSONIC_ENTITY, Charge.Flash, {
-		FlashCount = 4;
-		WaitBetweenFlash = 0.2;
-		Sound			 = MetalSonicSounds.Moveset.Charge.Start;
-		SpeedIncreasePerFlash = 0;
-	} :: Components.FlashComponent)
-end;
 
 --[[
-	Returns the ECS world used by MetalSonic.
-	@return jecs.World? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function MetalSonicData:GetWorld() : (jecs.World?)
-	return MetalSonicData.World :: (jecs.World?)
-end;
-
---[[
-	Returns the ECS entity used by MetalSonic.
-	@return jecs.Entity? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function MetalSonicData:GetEntity() : (jecs.Entity?)
-	return MetalSonicData.Entity :: (jecs.Entity?)
-end;
-
-
---[[
-	Returns the constant reference to MetalSonic's ability name array.
+	Returns metal's ability names as an array of strings.
 ]]
 function MetalSonicData:GetAbilities() : (keyof<typeof(ABILITIES)>)
-	return ABILITIES :: (keyof<typeof(ABILITIES)>);
+	return ABILITIES;
 end;
 
 
 type ComponentName     = string
 type PrimitiveAnimations = "Idle" | "Walk" | "Run" | "Jump" | "Fall" | "Roll"
-type AbilityAnimations = "ChargeStart" | "ChargeLoop" | "Repair" | "RepairStart" | "RepairLoop" | "RepairEnd"
+type AbilityAnimations = "ChargeStart" | "ChargeLoop" | "Repair" | "RepairStart" | "RepairLoop" | "RepairEnd" | "OrbStartup"
 
 export type MetalSonicAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 

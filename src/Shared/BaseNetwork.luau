@@ -41,6 +41,10 @@ Network.Character = Bytenet.defineNamespace("Character", function()
 				})
 			});
 			
+			["DestroyClientCharacter"] = Bytenet.definePacket({
+				value = Bytenet.nothing
+			}),
+
 			-- Server-to-client packet to cancel the ability if it's ongoing
 			["CancelAbility"] = Bytenet.definePacket({
 				value = Bytenet.struct({
@@ -111,7 +115,14 @@ Network.Map = Bytenet.defineNamespace("Map", function()
 				})
 			});
 			["Springs"] = Bytenet.definePacket({
-				value = Bytenet.unknown :: {Types.SpringData};
+				
+				value = Bytenet.array(Bytenet.struct({
+					CFrame = Bytenet.cframe,
+					Power = Bytenet.optional(Bytenet.vec3),
+					Cooldown = Bytenet.optional(Bytenet.float32),
+					LandingSpot = Bytenet.optional(Bytenet.vec3)
+				}))
+
 			});
 		}
 	};

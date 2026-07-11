@@ -12,7 +12,15 @@ return {
 	
 	CHARGE_DURATION = 8;
 	CHARGE_DELAY = 1.5;
-	CHARGE_SPEED = 68;
+	CHARGE_SPEED 		  = 68;
+	CHARGE_OVERDRIVE_TIME = 1; -- how long charge must be wound up for
+	-- to trigger overdrive
+	CHARGE_ENDLAG_KNOCKBACK = 100; -- knockback taken when hitting a wall during charge.
+	
+	ODC_SPEED_Y = 50;
+	ODC_ACCELERATE = 40;
+	
+	ORBSTARTUP = 3;
 	
 	REPAIR_INTERVAL = 2;
 	REPAIR_MAX = 7;

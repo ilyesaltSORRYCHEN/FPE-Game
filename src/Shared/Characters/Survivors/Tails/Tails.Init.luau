@@ -21,9 +21,6 @@ local Tails = script.Parent
 
 local AnimationsTracks   = Tails.Animations
 local Dependencies = Tails.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
 local Types        = require(Shared.Types)
 local Data         = require(Dependencies["Tails.Data"])
 local Network      = require(Dependencies["Tails.Network"])
@@ -31,7 +28,6 @@ const CONFIG	   = require(Dependencies["Tails.Config"])
 local AbilityUtils = require(Shared.Utilities.AbilityUtilities)
 
 
-local jecs              = require(Shared.Packages.Jecs.jecs)
 local SoundUtilities	= require(Shared.Utilities.SoundUtilities)
 local Utilities	        = require(Shared.Utilities.Utilities)
 
@@ -58,7 +54,7 @@ function TailsInit:UseAbility(characterClassObject : ClientTailsObject, abilityN
 	end;
 
 	if TailsInit[abilityName] then 
-		TailsInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
+		TailsInit[abilityName](characterClassObject)
 	end;
 end;
 
@@ -76,7 +72,7 @@ function Passives:UpdateFlying(Origin : number, Velocity : BodyVelocity)
 end
 
 
-function Passives:Fly(root : BasePart, Connections : {RBXScriptConnection}, GlideTrack : AnimationTrack)
+function Passives:Fly(root : BasePart, Connections : {RBXScriptConnection}, GlideTrack : AnimationTrack?)
 	local character = root.Parent :: Model
 	if not character then return nil end
 	local humanoid = character:FindFirstChild("Humanoid") :: Humanoid
@@ -88,11 +84,6 @@ function Passives:Fly(root : BasePart, Connections : {RBXScriptConnection}, Glid
 	local YAxis			= 0
 	
 	
-	
-
-
-
-
 
 	local Velocity : BodyVelocity = Utilities.Make("BodyVelocity", {
 		MaxForce = Vector3.new(9000, 9000, 9000) * 1000;
@@ -148,7 +139,7 @@ function TailsInit:Init(characterClassObject : ClientTailsObject, animationTrack
 	return self.Connections :: {RBXScriptConnection};
 end;
 
-type ClientTailsObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.TailsAnimationTracks>
+type ClientTailsObject = Types.ClientCharacterObject<Types.DefaultStates, Types.AbilityStateData, Data.TailsAnimationTracks>
 
 
 return TailsInit

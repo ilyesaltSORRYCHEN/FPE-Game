@@ -23,7 +23,7 @@ local HitboxService = require(HitboxServiceFolder.HitboxService)
 local AbilityPacketsHandlerServer = require(ServerCharacters.AbilityNetwork.AbilityPacketsHandlerServer)
 local HurtboxService = require(ServerSystems.HurtboxService.HurtboxService)
 local ServerTypes = require(Server.Types)
-local DamageService = require(ServerScriptService.Server.ServerSystems.DamagaService.DamageService)
+local DamageService = require(ServerScriptService.Server.ServerSystems.DamageService.DamageService)
 
 local CrimsonX_Network = require(CrimsonXDependencies["CrimsonX.Network"])
 
@@ -46,37 +46,37 @@ function MainAttack.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObj
 		OriginPart = Root;
         OverlapParams = HurtboxService.GetOverlapParamsFromId(CharacterObject._hurtboxId);
 
-        VisualizeHitbox = true;
+        VisualizeHitbox = false;
         SearchFunction = DamageService.GetDamagableObjectFromHurtPart;
     })
     
-	CharacterObject.Janitor:Add(M1HitObject, "Destroy")
-
 	M1HitObject.OnHit:Connect(function(damagableComponent)
         if damagableComponent == CharacterObject.DamagableComponent then
             return
         end
-        damagableComponent:TakeDamage(67)
+        damagableComponent:TakeDamage(25, CharacterObject.DamageSourceComponent)
     end)
 
-	CharacterObject.Janitor:Add(M1HitObject, "Destroy")
-
-	local function AbilityStart(AbilityData: nil)
+	local function abilityStart(AbilityData: nil)
         GeneralFx.Sound.PlayFx(Character, {
             Sound = CrimsonXFolder.Sounds.Moveset.M1.Strike,
         })
-
+        
         M1HitObject:Start({
 			PositionOffset = Root.CFrame.LookVector * 3.5,
             Radius = 6.7
         })
     end
 
-    local function AbilityStop(AbilityData: nil)
+    local function abilityStop(AbilityData: nil)
         M1HitObject:Stop()
     end
 
-    AbilityPacketsHandlerServer.CreateAbilityListener(CharacterObject, CrimsonX_Network.packets.AbilityPacket_MainAttack, AbilityConfig)(AbilityStart, AbilityStop)
+    local function abilityDestroy()
+        M1HitObject:Destroy()
+    end
+
+    AbilityPacketsHandlerServer.CreateAbilityListener(CharacterObject, CrimsonX_Network.packets.AbilityPacket_MainAttack, AbilityConfig)(abilityStart, abilityStop, nil, abilityDestroy)
 end
 
 return MainAttack

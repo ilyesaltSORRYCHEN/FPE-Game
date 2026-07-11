@@ -142,7 +142,7 @@ Players.PlayerRemoving:Connect(function(LeavingPlayer : Player)
 		for i, Data : UpdatePlayerData | RemainingPlayerData in Table do
 			if Data.Player == LeavingPlayer then
 				Table[i] = nil
-				Network.Selection.packets.RemovePlayer.sendToList(LeavingPlayer, table.freeze(Table))
+				Network.Selection.packets.RemovePlayer.sendToList(LeavingPlayer, table.freeze(table.clone(Table)))
 			end
 		end
 	end

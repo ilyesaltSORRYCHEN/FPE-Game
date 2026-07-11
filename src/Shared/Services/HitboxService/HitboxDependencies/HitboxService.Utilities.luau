@@ -49,15 +49,16 @@ function HitboxServiceUtils.VisualizeHitbox(Origin: CFrame, HitboxParams: any, H
 
 
 	local VisualizerPart = Instance.new("Part")
+	VisualizerPart.CanCollide   = false 
 	VisualizerPart.CanQuery 	= false 
 	VisualizerPart.Anchored 	= true 
 	VisualizerPart.CFrame	    = cframe :: CFrame
 	VisualizerPart.Size 		= size :: Vector3
 	VisualizerPart.Shape        = ModeToPartType[HitboxParams.Mode]
 	VisualizerPart.Transparency = 0.8 
-	VisualizerPart.CanCollide   = false 
 	VisualizerPart.Color 		= Color3.new(1, 0, 0)
 	VisualizerPart.Parent 		= workspace
+	VisualizerPart:AddTag("CantTouch")
 	task.delay(1, VisualizerPart.Destroy, VisualizerPart)
 
 	return VisualizerPart :: (BasePart);

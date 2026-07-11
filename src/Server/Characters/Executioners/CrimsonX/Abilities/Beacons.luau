@@ -15,7 +15,7 @@ local GeneralFx = require(ReplicatedStorage.Shared.Utilities.GeneralFx)
 local AbilityPacketsHandlerServer = require(ServerScriptService.Server.Characters.AbilityNetwork.AbilityPacketsHandlerServer)
 local CharacterManager = require(ServerScriptService.Server.ServerSystems.CharacterService.CharacterManager)
 local ServerComponents = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.ServerComponents)
-local DamageService = require(ServerScriptService.Server.ServerSystems["DamagaService"].DamageService)
+local DamageService = require(ServerScriptService.Server.ServerSystems["DamageService"].DamageService)
 local ServerTypes = require(ServerScriptService.Server.Types)
 local Utilities = require(UtilFolder.Utilities)
 
@@ -29,6 +29,8 @@ local BeaconFolder = CrimsonXVFX.Beacons
 local BeaconChoices = BeaconFolder:GetChildren()
 
 local Beacons = {}
+
+local beaconId = 0
 
 local AbilityConfig: ServerTypes.AbilityConfig = {
 	AbilityName = "Beacons",
@@ -46,9 +48,7 @@ function Beacons.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObject
 
 	local beacons = CharacterWorld:get(actor, ServerComponents.Beacons) :: {ServerComponents.Beacon}
 
-	local beaconId = 0
-
-	-- prob some race condition bug here, but this is a fix for players who just joined the game and can't see the beacon
+	-- Everytime time a player joins, summon the beacons for them
 	local playerAdded = Players.PlayerAdded:Connect(function(joinedPlayer: Player)
 		for id, beacon in beacons do
 			CrimsonX_Fx.SummonBeacon.PlayFx(char, {
@@ -60,7 +60,6 @@ function Beacons.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObject
 			}, joinedPlayer, false)
 		end
 	end)
-	CharacterObject.Janitor:Add(playerAdded)
 
 	local function abilityStart(placeCF: CFrame)
 		placeCF *= CFrame.Angles(0, math.rad(math.random(0,360)), 0)
@@ -83,8 +82,6 @@ function Beacons.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObject
 		serverPart.Name = "ServerBeacon"
 		serverPart.Parent = workspace
 
-		CharacterObject.Janitor:Add(serverPart)
-
 		local beaconSize = newBeacon:GetExtentsSize()
 
 		local damagableComponent = DamageService.CreateBasicDamagableObject(100, serverPart, beaconSize)
@@ -100,7 +97,6 @@ function Beacons.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObject
 			serverPart:Destroy()
 		end)
 		
-
 		beacons[currentBeaconId] = {
 			CFrame = placeCF,
 			ClientModel = newBeacon,
@@ -120,10 +116,18 @@ function Beacons.InitAbility(CharacterObject: ServerTypes.RuntimeCharacterObject
 	end
 
 	local function abilityValidate(placeCF: CFrame): boolean
-		return ((char.PrimaryPart :: BasePart).Position - placeCF.Position).Magnitude <= 10
+		return ((char.PrimaryPart :: BasePart).Position - placeCF.Position).Magnitude <= 25
 	end
 
-	AbilityPacketsHandlerServer.CreateAbilityListener(CharacterObject, CrimsonX_Network.packets.AbilityPacket_PlaceBeacon, AbilityConfig)(abilityStart, nil, abilityValidate)
+	local function abilityDestroy()
+		playerAdded:Disconnect()
+		for _, beacon in beacons do
+			beacon.DamageComponent:Destroy()
+		end
+		table.clear(beacons)
+	end
+
+	AbilityPacketsHandlerServer.CreateAbilityListener(CharacterObject, CrimsonX_Network.packets.AbilityPacket_PlaceBeacon, AbilityConfig)(abilityStart, nil, abilityValidate, abilityDestroy)
 end
 
 -- CrimsonX_Network.packets.PlaceBeacon.listen(function(Data, Player)

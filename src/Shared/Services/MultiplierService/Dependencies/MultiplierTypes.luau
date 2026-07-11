@@ -11,6 +11,7 @@ export type Multiplier = {
     RemoveMultiplier: (self: Multiplier, uniqueName: string, isSafe: boolean?) -> (),
     ForceRecalculate: (self: Multiplier) -> (),
     ClearMultipliers: (self: Multiplier) -> (),
+    GetValue        : (self: Multiplier, isRecalculate: boolean?) -> (number),
     TweenMultiplier: (self: Multiplier, name: string, target: number, time: number, easingStyle: Enum.EasingStyle?, easingDirection: Enum.EasingDirection?, overridePreviousTween: boolean?, forceRecalculated: boolean?) -> (),
     IsTweenPlaying: (self: Multiplier, name: string) -> (boolean),
     StopTween: (self: Multiplier, name: string) -> ()

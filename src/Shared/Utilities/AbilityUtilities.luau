@@ -187,6 +187,14 @@ function AbilityUtilities.CheckIfInstanceIsPlayer(TargetInstance: Instance): boo
 end
 
 
+function AbilityUtilities.CheckIfInstanceHasHumanoid(TargetInstance: Instance): boolean
+	local Character = TargetInstance:FindFirstAncestorOfClass("Model") :: Model
+	if not Character then return false end
+	local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
+	if Humanoid then return true end
+	return false
+end
+
 --[[
 	Get the closest player from a root part under MaxDistance studs
 	@params Root BasePart
@@ -252,6 +260,101 @@ function AbilityUtilities.GetDistanceBetweenPlayerFromRootPart(Root : BasePart, 
 	local CurrentPlayerRoot = Character:FindFirstChild("HumanoidRootPart") :: BasePart
 
 	return (Root.Position - CurrentPlayerRoot.Position).Magnitude
+end
+
+
+--[[
+	Get the velocity from a root part
+	@params Root BasePart
+	@params IgnoredSource string?
+	@return Vector3
+]]
+function AbilityUtilities.GetCurrentVelocity(Root : BasePart, IgnoredSource: string?): Vector3
+	local Character = Root.Parent
+	if not Character then
+		return Vector3.zero
+	end
+
+	local Velocity = Vector3.zero
+	for _, Object in ipairs(Character:GetDescendants()) do
+		local Source = Object:GetAttribute("MovementSource")
+		if Source and Source == IgnoredSource then continue end
+
+		if Object:IsA("BodyVelocity") then
+			Velocity += Object.Velocity
+
+		elseif Object:IsA("LinearVelocity") and Object.Enabled then
+			Velocity += Object.VectorVelocity
+		end
+	end
+
+	return Velocity
+end
+
+
+type BeamData = {
+	Width0: number,
+	Width1: number,
+	Origin: BasePart,
+	Target: BasePart,
+	Textures: string,
+	TexturesMode: Enum.TextureMode,
+	TextureLength : number,
+	TextureSpeed : number
+}
+
+function AbilityUtilities.CreateBeamVFX(beamData: BeamData) : Beam
+	local Beam = Instance.new("Beam")
+	Beam.Enabled = true
+	Beam.Transparency = NumberSequence.new(0)
+	Beam.Width0 = beamData.Width0
+	Beam.Width1 = beamData.Width1
+	Beam.Brightness = 10
+	Beam.LightEmission = 1
+	Beam.LightInfluence = 0
+	Beam.Parent = beamData.Origin
+	Beam.Color = ColorSequence.new(Color3.fromRGB(0, 216, 25))
+	Beam.Texture = beamData.Textures
+	Beam.TextureMode = beamData.TexturesMode
+	Beam.TextureLength = beamData.TextureLength
+	Beam.TextureSpeed = beamData.TextureSpeed
+	Beam.FaceCamera = true
+	Beam.Attachment0 = Instance.new("Attachment", beamData.Origin)
+	Beam.Attachment1 = Instance.new("Attachment", beamData.Target)
+
+	return Beam
+end
+
+
+type ParticleEmitterData = {
+	Brightness : number,
+	Textures: string,
+	Rate: number,
+	Speed: NumberRange,
+	Lifetime : NumberRange,
+	Parent : any,
+	ZOffset : number
+}
+
+function AbilityUtilities.CreateParticleEmitterVFX(ParticleEmitterData: ParticleEmitterData) : ParticleEmitter
+	local ParticleEmitter = Instance.new("ParticleEmitter")
+	ParticleEmitter.Enabled = true
+	ParticleEmitter.Color = ColorSequence.new(Color3.fromRGB(0, 216, 25))
+	ParticleEmitter.Brightness = ParticleEmitterData.Brightness
+	ParticleEmitter.LightEmission = 1
+	ParticleEmitter.LightInfluence = 0
+	ParticleEmitter.Orientation = Enum.ParticleOrientation.FacingCamera
+	ParticleEmitter.Texture = ParticleEmitterData.Textures
+	ParticleEmitter.Transparency = NumberSequence.new(0)
+	ParticleEmitter.Lifetime = ParticleEmitterData.Lifetime
+	ParticleEmitter.Rate = ParticleEmitterData.Rate
+	ParticleEmitter.Speed = ParticleEmitterData.Speed
+	ParticleEmitter.ZOffset = ParticleEmitterData.ZOffset
+	ParticleEmitter.EmissionDirection = Enum.NormalId.Top
+	ParticleEmitter.SpreadAngle = Vector2.new(0, 0)
+	ParticleEmitter.Parent = ParticleEmitterData.Parent
+
+	return ParticleEmitter
 end
 
 

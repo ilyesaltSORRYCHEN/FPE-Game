@@ -3,8 +3,6 @@
 --[[
     Initializes Knuckles, the dependencies shouldn't
     be used outside of this.
-
-	author: @awsomegamoraing
 ]]
 
 local Players		    = game:GetService("Players")
@@ -20,9 +18,7 @@ local Knuckles = script.Parent
 
 local AnimationsTracks   = Knuckles.Animations
 local Dependencies = Knuckles.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
+
 local Types        = require(Shared.Types)
 local Data         = require(Dependencies["Knuckles.Data"])
 local Network      = require(Dependencies["Knuckles.Network"])
@@ -44,7 +40,7 @@ function KnucklesInit:UseAbility(characterClassObject : ClientKnucklesObject, ab
 	end;
 
 	if KnucklesInit[abilityName] then 
-		KnucklesInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
+		KnucklesInit[abilityName](characterClassObject)
 	end;
 end;
 
@@ -60,7 +56,7 @@ function KnucklesInit:Init(characterClassObject : ClientKnucklesObject, animatio
 	return self.Connections :: {RBXScriptConnection};
 end;
 
-type ClientKnucklesObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.KnucklesAnimationTracks>
+type ClientKnucklesObject = Types.ClientCharacterObject<Data.KnucklesAnimationTracks>
 
 
 return KnucklesInit

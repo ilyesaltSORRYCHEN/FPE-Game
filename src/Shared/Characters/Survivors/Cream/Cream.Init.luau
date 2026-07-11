@@ -18,7 +18,8 @@ local RunService		= game:GetService('RunService')
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService		= game:GetService('TweenService')
 local Shared            = ReplicatedStorage.Shared
-local Client			= game:GetService("StarterPlayer").StarterPlayerScripts.Client
+local Client			= Players.LocalPlayer.PlayerScripts:WaitForChild("Client")
+local ServerScriptService = game:GetService('ServerScriptService')
 
 local Assets = Shared.Assets
 local Sounds = Assets.Sounds
@@ -27,9 +28,7 @@ local Cream = script.Parent
 
 local AnimationsTracks   = Cream.Animations
 local Dependencies = Cream.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
+
 local Types        = require(Shared.Types)
 const CreamData         = require(Dependencies["Cream.Data"])
 const Network      = require(Dependencies["Cream.Network"])
@@ -40,14 +39,16 @@ const BaseNetwork  = require(Shared.BaseNetwork)
 
 --Network = Network.packets
 local UserInputService  = game:GetService('UserInputService')
+local AbilityPacketsHandler = require(ReplicatedStorage.Shared.Characters.Network.AbilityPacketsHandler)
 
-local jecs              = require(Shared.Packages.Jecs.jecs)
 local SoundUtilities	= require(Shared.Utilities.SoundUtilities)
 local Utilities	        = require(Shared.Utilities.Utilities)
 
 local SettingsHandler	= require(Client.SettingsHandler.SettingsHandler)
+local CursorHandler = require(Client.CursorHandler) :: {ForceShiftlock : (bool : boolean) -> ()}
 
 local CreamSounds = Cream.Sounds
+local SurvivorsFolder = workspace.Players.Survivors
 
 -- Inputs
 local PlayerKeybinds = SettingsHandler:Get("Keybinds")
@@ -57,14 +58,14 @@ local GamepadBinds = PlayerKeybinds["Gamepad"]["Abilities"]
 local Passives = {
 	IsGliding = false :: boolean;
 	AdrenalineHeal = 0 :: number;
-	NbChargeAdrenaline = CreamData.ADRENALINE_NB_CHARGE :: number;
+	NbChargeAdrenaline = CONFIG.ADRENALINE_NB_CHARGE :: number;
 	CheeseHeal = 0 :: number;
+	MovementContributions = {}
 }
 
 local TurningToMouse = false
 
 local IsHealingPrayerActive = false :: boolean
-
 
 --[[
 	Get the closest player to the root part
@@ -73,7 +74,7 @@ local IsHealingPrayerActive = false :: boolean
 ]]
 function GetClosestHealNeedingPlayer(Root : BasePart) : Player?
 	local ClosestPlayer = nil
-	local ClosestDistance = CreamData.HealingPrayerRange + 1
+	local ClosestDistance = CONFIG.HEALING_PRAYER_RANGE + 1
 
 	for _, Player in Players:GetPlayers() do
 		local TargetCharacter = Player.Character :: Model
@@ -90,20 +91,23 @@ end
 
 
 --[[
-	Get the instance the mouse of the player is looking at
+	Get the survivor the mouse of the player is looking at
 	@param Character : Model
 	@return RaycastResult?
 ]]
-local function GetMousePosition(Character : Model) : RaycastResult?
-	local Camera = workspace.CurrentCamera	
+local function GetMousePosition(includeFolder: Folder?) : RaycastResult?
+	local Camera = workspace.CurrentCamera
 	local mousePos = UserInputService:GetMouseLocation()
 	if not Camera or not mousePos then return nil end
-
+	
 	local Ray = Camera:ViewportPointToRay(mousePos.X, mousePos.Y)
 
-	local Params = RaycastParams.new()
-	Params.FilterType = Enum.RaycastFilterType.Exclude
-	Params.FilterDescendantsInstances = {Character}
+	local Params
+	if includeFolder then
+		Params = RaycastParams.new()
+		Params.FilterType = Enum.RaycastFilterType.Include
+		Params.FilterDescendantsInstances = {includeFolder}
+	end
 
 	local MousePosition = workspace:Raycast(
 		Ray.Origin,
@@ -111,7 +115,7 @@ local function GetMousePosition(Character : Model) : RaycastResult?
 		Params
 	)
 	if not MousePosition then return nil end
-	
+
 	return MousePosition
 end
 
@@ -123,7 +127,7 @@ local CreamInit = {
 	CommandSelect = nil :: Player?;
 
 	-- TODO: We should probably add a little number for the number of charges left around the CD UI like forsaken with Elliot rush hour
-	["Adrenaline Rush"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
+	["Adrenaline Rush"] = function(characterClassObject : ClientCreamObject)
 		if Passives.NbChargeAdrenaline <= 0 then return end
 		Passives.NbChargeAdrenaline -= 1
 		
@@ -135,12 +139,13 @@ local CreamInit = {
 		
 		local Player = Players:GetPlayerFromCharacter(character) :: Player
 		local Mouse = Player:GetMouse() :: Mouse
-		local CursorHandler = require(Player.PlayerScripts.Client.CursorHandler) :: {ForceShiftlock : (bool : boolean) -> ()}
 		
 		local AdrenalineRushTrack = animationTracks.Moveset.AdrenalineRush :: AnimationTrack
 		AdrenalineRushTrack.Looped = true
 		
+		-- TODO: cd handler here
 		statemachine:Switch("Ability", CreamData["Adrenaline Rush"].State)
+
 		if not character or not root or not statemachine then return end
 
 		local RushConnection : RBXScriptConnection
@@ -169,10 +174,17 @@ local CreamInit = {
 				Play = true;
 			}, Player)
 		end)
-		
+
 		RushConnection = RunService.RenderStepped:Connect(function()
 			if not character or not root or not statemachine or not LinearVelocity then return end
-			humanoid:Move(root.CFrame.LookVector * CreamData.ADRENALINE_SPEED, false)
+			local AdrenalineVelocity = Vector3.new(root.CFrame.LookVector.X * CONFIG.ADRENALINE_SPEED, 0, root.CFrame.LookVector.Z * CONFIG.ADRENALINE_SPEED)
+
+			if Passives.IsGliding then
+				Passives.MovementContributions["AdrenalineRush"] = AdrenalineVelocity
+			else
+				Passives.MovementContributions["AdrenalineRush"] = nil
+			end
+			humanoid:Move(root.CFrame.LookVector * CONFIG.ADRENALINE_SPEED, false)
 		end)
 
 		statemachine.OnSwitched:Once(function()
@@ -181,14 +193,16 @@ local CreamInit = {
 			CursorHandler.ForceShiftlock(false)
 			TurningToMouse = false
 			AdrenalineRushTrack:Stop()
+			Passives.MovementContributions["AdrenalineRush"] = nil
 			RushConnection:Disconnect()
 			LinearVelocity:Destroy()
+			statemachine:Switch("Ability", CreamData["Adrenaline Rush Recovery"].State)
 			return
 		end)
 	end;
 	
 	-- The CommandHeal ability function
-	["Command"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
+	["Command"] = function(characterClassObject : ClientCreamObject)
 		local Character       = characterClassObject.Character
 		local root            = characterClassObject.HumanoidRootPart
 		local humanoid		  = characterClassObject.Humanoid :: Humanoid
@@ -196,28 +210,46 @@ local CreamInit = {
 		local Player = Players:GetPlayerFromCharacter(Character) :: Player
 
 		if not Character or not root or not humanoid or not Player then return end
-
-		local SendData : any = {}
+		-- local SendData : any = {}
 		-- TODO: Probably change the input handling for better versatility
 		local TempConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			if gameProcessed then return end
-
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				local MousePosition = GetMousePosition(Character)
+				local MousePosition = GetMousePosition()
 				if not MousePosition then return end
+				-- SendData.TargetInstance = MousePosition.Instance
+				-- SendData.NewCheesePosition = MousePosition.Position
+				-- SendData.Heal = false
 
-				SendData.TargetInstance = MousePosition.Instance
-				SendData.NewCheesePosition = MousePosition.Position
-				SendData.Heal = false
+				-- Network.packets.Command.send({
+				-- 	TargetInstance = MousePosition.Instance,
+				-- 	NewCheesePosition = nil,
+				-- 	Heal = false
+				-- })
+				AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Command, characterClassObject)({
+					TargetInstance = MousePosition.Instance,
+					NewCheesePosition = MousePosition.Position,
+					Heal = false
+				})
 			elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-				local MousePosition = GetMousePosition(Character)
+				local MousePosition = GetMousePosition(SurvivorsFolder)
 				if not MousePosition then return end
+				-- SendData.TargetInstance = MousePosition.Instance
+				-- SendData.NewCheesePosition = nil
+				-- SendData.Heal = true
 
-				SendData.TargetInstance = MousePosition.Instance
-				SendData.NewCheesePosition = nil
-				SendData.Heal = true
+				-- Network.packets.Command.send({
+				-- 	TargetInstance = MousePosition.Instance,
+				-- 	NewCheesePosition = nil,
+				-- 	Heal = true
+				-- })
+				AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Command, characterClassObject)({
+					TargetInstance = MousePosition.Instance,
+					NewCheesePosition = MousePosition.Position,
+					Heal = true
+				})
 			end
-			Network.packets.Command.send(SendData, Player)
+			--Network.packets.Command.send(SendData, Player) Commented out by memes (you probably don't want to send this every input)
 		end)
 
 		local TempConnection2 : RBXScriptConnection
@@ -232,7 +264,7 @@ local CreamInit = {
 	end;
 
 	-- The HealingPrayer ability function
-	["HealingPrayer"] = function(characterClassObject : ClientCreamObject, CreamWorld : jecs.World, CreamEntity : jecs.Entity)
+	["HealingPrayer"] = function(characterClassObject : ClientCreamObject)
 		local AnimationTracks = characterClassObject.AnimationTracks
 		local Character       = characterClassObject.Character
 		local Root            = characterClassObject.HumanoidRootPart
@@ -244,6 +276,8 @@ local CreamInit = {
 
 		if not Character or not Root or not Humanoid or not Player then return end
 
+		-- TODO: CD check here
+
 		local TempConnection : RBXScriptConnection
 		TempConnection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
 			if GameProcessed then return end
@@ -251,63 +285,57 @@ local CreamInit = {
 			if Input.KeyCode == KeyboardBinds[4] or Input.KeyCode == GamepadBinds[4] then
 				if IsHealingPrayerActive then
 					IsHealingPrayerActive = false
-					TempConnection:Disconnect()
+					StateMachine:Switch("Idle")
 					return
 				end
 			end
 		end)
 
-		-- TODO: CD check here
+		local MousePosition = GetMousePosition(SurvivorsFolder)
 
-		-- local TargetPlayer = GetClosestHealNeedingPlayer(Root)
-		local MousePosition = GetMousePosition(Character)
-		if not MousePosition or not MousePosition.Instance or not AbilityUtils.CheckIfInstanceIsPlayer(MousePosition.Instance) then
+		if not MousePosition or
+			not MousePosition.Instance or
+			not AbilityUtils.CheckIfInstanceHasHumanoid(MousePosition.Instance) or
+			MousePosition.Instance:FindFirstAncestorOfClass("Model") == Character then
 			-- TODO: put a little CD here for missing (like 1 to 3 seconds)
 			return
 		end
 
+		-- local TargetPlayer = GetClosestHealNeedingPlayer(Root)
 		local TargetCharacter = MousePosition.Instance.Parent :: Model
-		local TargetPlayer = Players:GetPlayerFromCharacter(TargetCharacter) :: Player
-		if TargetPlayer then
-			local TargetHumanoid = TargetCharacter:FindFirstChildOfClass("Humanoid") :: Humanoid
-			local SendData : any = {}
-			IsHealingPrayerActive = true
+		local SendData : any = {}
 
+		Network.packets.StartHealingPrayer.listenOnce(function(Data)
+			IsHealingPrayerActive = true
 			HealingPrayerTrack:Play()
 			StateMachine:Switch("Ability", CreamData["HealingPrayer"].State)
 			Humanoid.JumpPower = 0
-			
+
 			StateMachine.OnSwitched:Once(function()
 				if not Character or not Root or not StateMachine then return end
 				HealingPrayerTrack:Stop()
+				IsHealingPrayerActive = false
+				TempConnection:Disconnect()
 				SendData.TargetCharacter = TargetCharacter
-				SendData.LightBeamSwitch = false
-				Humanoid.JumpPower = CreamData.JUMP_POWER
+				SendData.IsHealingPrayerActive = false
+				Humanoid.JumpPower = CONFIG.JUMP_POWER
 				Network.packets.HealingPrayer.send(SendData, Player)
 				return
 			end)
-			
-			for _ = 1, 10 do
-				if TargetHumanoid.Health >= TargetHumanoid.MaxHealth or
-					AbilityUtils.GetDistanceBetweenPlayerFromRootPart(Root, TargetPlayer) > CreamData.HealingPrayerRange or
-					not IsHealingPrayerActive then
-					IsHealingPrayerActive = false
-					StateMachine:Switch("Idle")
-					HealingPrayerTrack:Stop()
-					-- TODO: CD start here
-					break
-				end
-				SendData.TargetCharacter = TargetCharacter
-				SendData.LightBeamSwitch = true
-				Network.packets.HealingPrayer.send(SendData, Player)
-				task.wait(1)
-			end
-		end
-		-- TODO: CD start here
-		IsHealingPrayerActive = false
+
+			Network.packets.EndHealingPrayer.listenOnce(function(Data)
+				StateMachine:Switch("Idle")
+			end)
+
+			SendData.TargetCharacter = TargetCharacter
+			SendData.IsHealingPrayerActive = true
+			Network.packets.HealingPrayer.send(SendData, Player)
+		end)
+		
+		SendData.TargetCharacter = TargetCharacter
+		Network.packets.ConfirmTargetHealingPrayer.send(SendData, Player)
 	end;
 };
-
 
 
 function CreamInit:UseAbility(characterClassObject : ClientCreamObject, abilityName : CreamData.CreamAbilities)
@@ -315,12 +343,10 @@ function CreamInit:UseAbility(characterClassObject : ClientCreamObject, abilityN
 	if Statemachine:IsState("Ability") or Statemachine:IsState("Stunned") then
 		return;
 	end;
-
 	if CreamInit[abilityName] then 
-		CreamInit[abilityName](characterClassObject, CreamData:GetWorld(), CreamData:GetEntity())
+		CreamInit[abilityName](characterClassObject)
 	end;
 end;
-
 
 function Passives:HealingCheck()
 	Network.packets.ServerHeal.listen(function(Data)
@@ -333,21 +359,26 @@ function Passives:HealingCheck()
 		end
 		-- TODO: only if cheese is dead
 		Passives.CheeseHeal += Data.HealAmount
-		print(Passives.AdrenalineHeal)
 	end)
 end
 
 
-function Passives:UpdateGliding(character : Model, root : BasePart, Velocity : BodyVelocity, GlideTrack : AnimationTrack)
+function Passives:UpdateGliding(character : Model, root : BasePart, Velocity : BodyVelocity, GlideTrack : AnimationTrack, dt : number)
 	if GlideTrack and not GlideTrack.IsPlaying then
 		GlideTrack:Play()
 	end
-	
-	local glideSpeed = CreamData.GlideSpeed
-	local glideDescent = CreamData.GlideDescent
+
+	local alpha = math.clamp(dt * 5, 0, 1)
+	local glideSpeed = CONFIG.GLIDE_SPEED
+	local glideDescent = CONFIG.GLIDE_DESCENT
 	local lookVector = root.CFrame.LookVector
-	
+
 	root.CFrame = CFrame.new(root.Position, root.Position + lookVector)
+
+	local AddedVelocity = Vector3.zero
+	for _, vel in pairs(self.MovementContributions) do
+		AddedVelocity += vel
+	end
 
 	local Params = RaycastParams.new()
 	Params.FilterDescendantsInstances = {character}
@@ -355,9 +386,16 @@ function Passives:UpdateGliding(character : Model, root : BasePart, Velocity : B
 	if ray then
 		Velocity.Velocity = Vector3.new(0, -glideDescent, 0)
 	else
-		Velocity.Velocity = Vector3.new(lookVector.X * glideSpeed, -glideDescent, lookVector.Z * glideSpeed)
-	end
+		local MinVelocity = Vector3.new(lookVector.X * glideSpeed, -glideDescent, lookVector.Z * glideSpeed)
+		local TargetVelocity = Vector3.new((lookVector.X * glideSpeed) + AddedVelocity.X, -glideDescent, (lookVector.Z * glideSpeed) + AddedVelocity.Z)
 
+		if AbilityUtils.GetCurrentVelocity(root).Magnitude < MinVelocity.Magnitude then
+			Velocity.Velocity = MinVelocity
+		else
+			Velocity.Velocity = Velocity.Velocity:Lerp(TargetVelocity, alpha)
+		end
+		print(Velocity.Velocity)
+	end
 end
 
 
@@ -367,17 +405,14 @@ function Passives:Glide(root : BasePart, GlideTrack : AnimationTrack, Connection
 	local humanoid = character:FindFirstChild("Humanoid") :: Humanoid
 	if not humanoid then return nil end
 	local IsAirborne = false :: boolean
-	
+
 	local Velocity : BodyVelocity = Utilities.Make("BodyVelocity", {MaxForce = Vector3.new(50000, 50000, 50000) * 1000, Parent = nil}) :: BodyVelocity
-	
+	Velocity:SetAttribute("MovementSource", "Glide")
+
 	GlideTrack.Priority = Enum.AnimationPriority.Action4
-	
+
 	table.insert(Connections, humanoid.StateChanged:Connect(function(_, newState : Enum.HumanoidStateType)
-		if newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Freefall then
-			IsAirborne = true
-		else
-			IsAirborne = false
-		end
+		IsAirborne = newState == Enum.HumanoidStateType.Jumping or newState == Enum.HumanoidStateType.Freefall and true or false
 	end) :: RBXScriptConnection)
 
 	table.insert(Connections, UserInputService.InputBegan:Connect(function(InputObject)
@@ -388,9 +423,10 @@ function Passives:Glide(root : BasePart, GlideTrack : AnimationTrack, Connection
 		if not self.IsGliding and InputObject.KeyCode == Enum.KeyCode.Space and IsAirborne then
 			self.IsGliding = true
 			Velocity.Parent = root
+			Velocity.Velocity = Vector3.zero
 
 			local GlideConnection : RBXScriptConnection? = nil
-			local GlideConnection = RunService.Heartbeat:Connect(function(dt)
+			GlideConnection = RunService.Heartbeat:Connect(function(dt)
 				if not self.IsGliding or not IsAirborne then
 					self.IsGliding = false
 					Velocity.Parent = nil
@@ -401,12 +437,12 @@ function Passives:Glide(root : BasePart, GlideTrack : AnimationTrack, Connection
 					end
 					return
 				end
-				self:UpdateGliding(character, root, Velocity, GlideTrack)
+				self:UpdateGliding(character, root, Velocity, GlideTrack, dt)
 			end)
 		end
 		return
 	end))
-	
+
 	return Connections
 end
 
@@ -421,7 +457,7 @@ function CreamInit:Init(characterClassObject : ClientCreamObject, animationTrack
 	local Player = Players:GetPlayerFromCharacter(characterClassObject.Character) :: Player
 	local Mouse = Player:GetMouse() :: Mouse
 	
-	characterClassObject.Animate:SetSpeed(CreamData.ANIMATION_SPEED)
+	characterClassObject.Animate:SetSpeed(CONFIG.ANIMATION_SPEED)
 	
 	TurningToMouse = false
 	
@@ -443,7 +479,7 @@ function CreamInit:Init(characterClassObject : ClientCreamObject, animationTrack
 	return self.Connections :: {RBXScriptConnection};
 end;
 
-type ClientCreamObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, CreamData.CreamAnimationTracks>
+type ClientCreamObject = Types.ClientCharacterObject<CreamData.CreamAnimationTracks>
 
 
 return CreamInit

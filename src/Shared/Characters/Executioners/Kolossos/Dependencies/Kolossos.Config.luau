@@ -1,3 +1,5 @@
+--!strict
+--!optimize 2
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
@@ -6,6 +8,9 @@ return {
 	DISPLAY_ORDER = 2;
 	ICON = "rbxassetid://94821498068601";
 	PRICE = 0;
+
+	WALK_SPEED = 8;
+	RUN_SPEED  = 36;
 
 	ANIMATION_SPEED = {
 		IDLE = 0.45;

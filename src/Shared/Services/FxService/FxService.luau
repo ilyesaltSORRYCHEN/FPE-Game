@@ -85,7 +85,7 @@ function FxService.CreateFxObject<T, U...>(isReliable: boolean, extraDataType: T
                 onFxPlayed:Fire(fxCallback(workspace:GetServerTimeNow() - data.TimeSent, data.ExtraData))
             end
 
-            local function playFx(self, extraData: T)
+            local function playFx(extraData: T)
                 onFxPlayed:Fire(fxCallback(0, extraData))
             end
 

@@ -70,7 +70,6 @@ local function HandleBulkMoveTo()
 
 	task.synchronize()
 
-	--print("BulkMoveTo parts : ", Parts, "CFrames : ", CFrames)
 	workspace:BulkMoveTo(Parts, CFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
@@ -115,10 +114,9 @@ function BaseCast.Init(BindableOutput: BindableEvent, Data: any)
 		BindableObjectCache.Name = "ActiveCastObjectCache"
 		ObjectCache = BindableObjectCache
 	end
-
+	
 	if Data.useBulkMoveTo then
-		--print("Connecting PreRender")
-		BulkMoveToConnection = RS.PreRender:ConnectParallel(HandleBulkMoveTo)
+		BulkMoveToConnection = RS.Heartbeat:ConnectParallel(HandleBulkMoveTo)
 	end
 
 	ActiveCastCleaner = BindableCleaner

@@ -20,9 +20,14 @@ local Icon = require(Packages.Icon)
 local Transitions = require(script.Parent.Parent.Transitions)
 
 
+local Client = script.Parent.Parent.Parent
+local SettingsHandler = require(Client.SettingsHandler.SettingsHandler)
+
+
 Settings.LastMenu = nil
 Settings.Debounce = false
 Settings.Open = false
+Settings.Current = {}
 
 
 function Settings:Init()
@@ -57,6 +62,17 @@ function Settings:Init()
 		Frame.Visible = not Frame.Visible
 	end
 	
+	--[[
+	for Setting, Info in SettingsHandler._settings do
+		for _, SettingData in Info do
+			if type(SettingData) ~= "table" then
+				
+			else
+				Settings.Current[Setting] = Info
+			end
+		end
+	end
+	]]
 	
 	local SettingsButton = Icon.new()
 	Settings.UIButton = SettingsButton

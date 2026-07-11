@@ -10,50 +10,15 @@ local Shared            = ReplicatedStorage.Shared
 
 
 ---Dependencies
-const CharacterEcs = Shared.Characters.CharactersEcs
-local Components   = require(CharacterEcs.Components.Components) 
+const Characters = Shared.Characters
+local AbilityStructs   = require(Characters.AbilityStructs) 
 local Types		   = require(Shared.Types)
-local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["Tails.Config"])
 
-
-const WORLD             = jecs.world()
-const Tails_ENTITY   = WORLD:entity()
 const ABILITIES 		= {} ---sort-of counts as configuration, since if you remove
 ---an ability from this array, it'll be disabled.
 
-local TailsData = {
-};
-
-
-
---[[
-    Sets all component data
-]]
-function TailsData.construct(root : BasePart, animationTracks : TailsAnimationTracks)
-	---Set the world entity components, and call the systems.
-	TailsData.Entity = Tails_ENTITY
-	TailsData.World  = WORLD
-end;
-
---[[
-	Returns the ECS world used by Tails.
-	@return jecs.World? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function TailsData:GetWorld() : (jecs.World?)
-	return TailsData.World :: (jecs.World?)
-end;
-
---[[
-	Returns the ECS entity used by Tails.
-	@return jecs.Entity? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function TailsData:GetEntity() : (jecs.Entity?)
-	return TailsData.Entity :: (jecs.Entity?)
-end;
-
+local TailsData = {};
 
 --[[
 	Returns the constant reference to Tails's ability name array.

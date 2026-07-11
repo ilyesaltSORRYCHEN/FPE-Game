@@ -13,6 +13,7 @@ local ServerSystems = script.Parent.Parent
 local RoundService = require(ServerSystems.RoundService.RoundService)
 
 local CmdServiceInit = {}
+local DummyId = 1
 
 function CmdServiceInit:Init()
 	Network.Panel.packets.Time.listen(function(Instruction : string)
@@ -43,9 +44,11 @@ function CmdServiceInit:Init()
 		end
 		
 		local NewDummy = Assets.VFX.Rig:Clone()
-		NewDummy.Name = `{CharacterType}_Dummy`
+		NewDummy.Name = `{CharacterType}_Dummy_{DummyId}`
 		NewDummy.Parent = workspace.Players:FindFirstChild(`{CharacterType}s`)
 		NewDummy:PivotTo(Root.CFrame)
+
+		DummyId += 1
 	end)
 end;
 

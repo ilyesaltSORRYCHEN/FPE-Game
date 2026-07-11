@@ -10,8 +10,7 @@ local Shared            = ReplicatedStorage.Shared
 
 
 ---Dependencies
-const CharacterEcs = Shared.Characters.CharactersEcs
-local Components   = require(CharacterEcs.Components.Components) 
+
 local Types		   = require(Shared.Types)
 local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["Amy.Config"])
@@ -27,33 +26,6 @@ const ABILITIES 		= {}
 
 local AmyData = {};
 
-
-
---[[
-    Sets all component data
-]]
-function AmyData.construct(root : BasePart, animationTracks : AmyAnimationTracks)
-	AmyData.Entity = Amy_ENTITY
-	AmyData.World  = WORLD
-end;
-
---[[
-	Returns the ECS world used by Amy.
-	@return jecs.World? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function AmyData:GetWorld() : (jecs.World?)
-	return AmyData.World :: (jecs.World?)
-end;
-
---[[
-	Returns the ECS entity used by Amy.
-	@return jecs.Entity? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function AmyData:GetEntity() : (jecs.Entity?)
-	return AmyData.Entity :: (jecs.Entity?)
-end;
 
 
 --[[

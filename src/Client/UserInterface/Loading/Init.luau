@@ -271,6 +271,7 @@ function Loading:Init()
 			end
 		end
 	end)
+
 end
 
 return Loading

@@ -10,8 +10,8 @@ local Shared            = ReplicatedStorage.Shared
 
 
 ---Dependencies
-const CharacterEcs = Shared.Characters.CharactersEcs
-local Components   = require(CharacterEcs.Components.Components) 
+local Characters   = Shared.Characters
+local AbilityStructs   = require(Characters.AbilityStructs) 
 local Types		   = require(Shared.Types)
 local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["CrimsonX.Config"])
@@ -19,8 +19,6 @@ const CONFIG 	   = require(script.Parent["CrimsonX.Config"])
 local Sounds			= script.Parent.Parent.Sounds
 
 
-const WORLD             = jecs.world()
-const CrimsonX_ENTITY   = WORLD:entity()
 const ABILITIES 		= {
 	[0] = "MainAttack";
 	"Laugh";
@@ -32,71 +30,38 @@ const ABILITIES 		= {
 
 local CrimsonXData = {
 	["Laugh"] = {
-		["Flash"]    = Components.Flash    :: jecs.Component<Components.FlashComponent>;
+		["Flash"]    =  {
+			FlashCount = 1;
+			WaitBetweenFlash = 0;
+			Sound			 = Sounds.Voicelines.Laugh;
+			SpeedIncreasePerFlash = 0;
+		}   :: AbilityStructs.Flash;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.LAUGH_DURATION;
 			PreserveAnimations = true
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
 	};
 	["Beacon"] = {
 		["State"]	 = {
 			AbilityDuration    = CONFIG.BEACON_PLACE_DURATION;
 			PreserveAnimations = true
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
 	};
 	["Seek"] = {
-		["Flash"]    = Components.Flash    :: jecs.Component<Components.FlashComponent>;
+		["Flash"]    = {
+			FlashCount = 1;
+			WaitBetweenFlash = 0;
+			Sound			 = Sounds.Moveset.M1.Strike;
+			SpeedIncreasePerFlash = 0;
+		}    :: AbilityStructs.Flash;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.SEEK_DURATION;
+			ModifyMovement = false,
 			PreserveAnimations = true
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
 	};
 };
 
-
-
---[[
-    Sets all component data
-]]
-function CrimsonXData.construct(root : BasePart, animationTracks : CrimsonXAnimationTracks)
-	---Set the world entity components, and call the systems.
-	local Laugh = CrimsonXData.Laugh
-	local Seek  = CrimsonXData.Seek
-	CrimsonXData.Entity = CrimsonX_ENTITY
-	CrimsonXData.World  = WORLD
-	
-	WORLD:set(CrimsonX_ENTITY, Laugh.Flash, {
-		FlashCount = 1;
-		WaitBetweenFlash = 0;
-		Sound			 = Sounds.Voicelines.Laugh;
-		SpeedIncreasePerFlash = 0;
-	} :: Components.FlashComponent)
-	
-	WORLD:set(CrimsonX_ENTITY, Seek.Flash, {
-		FlashCount = 1;
-		WaitBetweenFlash = 0;
-		Sound			 = Sounds.Moveset.M1.Strike;
-		SpeedIncreasePerFlash = 0;
-	} :: Components.FlashComponent)
-end;
-
---[[
-	Returns the ECS world used by CrimsonX.
-	@return jecs.World? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function CrimsonXData:GetWorld() : (jecs.World?)
-	return CrimsonXData.World :: (jecs.World?)
-end;
-
---[[
-	Returns the ECS entity used by CrimsonX.
-	@return jecs.Entity? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function CrimsonXData:GetEntity() : (jecs.Entity?)
-	return CrimsonXData.Entity :: (jecs.Entity?)
-end;
 
 
 --[[
@@ -109,7 +74,7 @@ end;
 
 type ComponentName     = string
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
-type AbilityAnimations = "M1" | "M1_Run" | "Laugh" | "Seek" | "BeaconPlace" | "BeaconTeleport" | "FriskyStance"
+type AbilityAnimations = "MainAttack" | "Laugh" | "Seek" | "BeaconPlace" | "BeaconTeleport" | "FriskyStance"
 export type CrimsonXAbilities = "MainAttack" | "Laugh" | "Beacon" | "Seek" | "Frisky"
 export type CrimsonXAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
 

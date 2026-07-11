@@ -137,15 +137,24 @@ function RoundService:LoadMap()
 	workspace:SetAttribute("InGame", true)
 	
 	task.wait(MapData.LoadDuration)
-	
-	if MapData.Map.Spawns:FindFirstChild("Springs") then
-		local SpringsTable = {}
+	MapData.Map:WaitForChild("Spawns", 10)
 		
+	if MapData.Map.Spawns:FindFirstChild("Springs") then
+		local SpringsTable: {{CFrame: CFrame, Power: Vector3?, Cooldown: number?, LandingSpot: Vector3?}} = {}
 		for _, Spring in MapData.Map.Spawns.Springs:GetChildren() do
+
+			local spot = Spring:FindFirstChild("LandingSpot") :: Attachment?
+			local spotPos: Vector3?
+			if spot then
+				spotPos = spot.WorldPosition
+			else
+			end
+
 			table.insert(SpringsTable, {
 				CFrame = Spring.CFrame;
 				Power = Spring:GetAttribute("Power");
 				Cooldown = Spring:GetAttribute("Cooldown");
+				LandingSpot = spotPos
 			})
 		end
 		

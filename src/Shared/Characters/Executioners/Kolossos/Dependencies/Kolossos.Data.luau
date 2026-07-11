@@ -1,5 +1,5 @@
 --!strict
-
+--!optimize 2
 
 --[[
     The data used for Kolossos[ability components, constants, etc]
@@ -10,8 +10,8 @@ local Shared            = ReplicatedStorage.Shared
 
 
 ---Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local Components   = require(CharacterEcs.Components.Components) 
+local Characters    = Shared.Characters
+local AbilityStructs = require(Characters.AbilityStructs)
 local Types		   = require(Shared.Types)
 local jecs         = require(Shared.Packages.Jecs.jecs)
 const CONFIG 	   = require(script.Parent["Kolossos.Config"])
@@ -19,82 +19,42 @@ const CONFIG 	   = require(script.Parent["Kolossos.Config"])
 --local Sounds			= script.Parent.Parent.Sounds
 
 
-const WORLD             = jecs.world()
-const KOLOSSOS_ENTITY   = WORLD:entity()
 const ABILITIES 		= {"Charge", "Grab"} ---sort-of counts as configuration, since if you remove
 const Sounds 			= script.Parent.Parent.Sounds
 ---an ability from this array, it'll be disabled.
 
 local KolossosData = {
 	["Charge"] = {
-		---TODO: So, components should actually be inside their own module too because
-		---a copy is made when calling the world:set() method 
-		["Flash"]    = WORLD:component()    :: jecs.Component<Components.FlashComponent>;
-		["Velocity"] = WORLD:component() :: jecs.Component<Components.VelocityComponent>;
+
+		["Flash"]    = {
+			FlashCount = 4;
+			WaitBetweenFlash = 0.5;
+			Sound			 = Sounds:FindFirstChild("Startup", true);
+			SpeedIncreasePerFlash = 0.15;
+		}; 
+		["Velocity"] = {
+			Velocity = Vector3.new(50, 0, 50);
+			Drift    = true;
+			DriftRoughness = 15
+		} ;
 		["State"]	 = {
 			AbilityDuration    = CONFIG.CHARGE_PHASE1_DURATION;
 			PreserveAnimations = true
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
 	};
 	["Grab"] = {
-		["Flash"]  = WORLD:component() :: jecs.Component<Components.FlashComponent>;
+		["Flash"]  = {
+			FlashCount    = 1;
+			FlashDuration = 0.6;
+			Sound		  = Shared.Assets:FindFirstChild("Kolossos", true);
+			Color 		  = CONFIG.GRAB_COLOR;
+		};
 		["State"]  = {
 			AbilityDuration = CONFIG.GRAB_DURATION
-		} :: Types.UsingAbilityState;
+		} :: Types.AbilityStateData;
 		["Hitbox"] = {}
 	};
 };
-
-
-
---[[
-    Sets all component data
-]]
-function KolossosData.construct(root : BasePart, animationTracks : KolossosAnimationTracks)
-	---Set the world entity components, and call the systems.
-	local Charge = KolossosData.Charge
-	local Grab   = KolossosData.Grab
-	KolossosData.Entity = KOLOSSOS_ENTITY
-	KolossosData.World  = WORLD
-	WORLD:set(KOLOSSOS_ENTITY, Charge.Flash, {
-		FlashCount = 4;
-		WaitBetweenFlash = 0.5;
-		Sound			 = Sounds.Charge.Pulsation;
-		SpeedIncreasePerFlash = 0.15;
-	} :: Components.FlashComponent)
-
-	WORLD:set(KOLOSSOS_ENTITY, Charge.Velocity, {
-		Velocity = Vector3.new(50, 0, 50);
-		Drift    = true;
-		DriftRoughness = 15
-	} :: Components.VelocityComponent) 
-	
-	WORLD:set(KOLOSSOS_ENTITY, Grab.Flash, {
-		FlashCount    = 1;
-		FlashDuration = 0.6;
-		Sound		  = Sounds.Charge.Pulsation;
-		Color 		  = CONFIG.GRAB_COLOR;
-	} :: Components.FlashComponent)
-end;
-
-
---[[
-	Returns the ECS world used by Kolossos.
-	@return jecs.World? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function KolossosData:GetWorld() : (jecs.World?)
-	return KolossosData.World :: (jecs.World?)
-end;
-
---[[
-	Returns the ECS entity used by Kolossos.
-	@return jecs.Entity? Make sure you've called construct() before calling this method, 
-	or it will return nil.
-]]
-function KolossosData:GetEntity() : (jecs.Entity?)
-	return KolossosData.Entity :: (jecs.Entity?)
-end;
 
 
 --[[
@@ -105,11 +65,12 @@ function KolossosData:GetAbilities() : ({KolossosAbilities})
 end;
 
 
+type ChargeAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale"
+type GrabAnimations			  = "Grab"
 type PrimitiveAnimations 	  = "Idle" | "Walk" | "Run" | "Jump" | "Fall"
-type AbilityAnimations 		  = "ChargeHit" | "ChargeRun" | "ChargeStartup" | "ChargeImpale" | "Grab"
 type KolossosAnimationFolders = "Moveset"
-
 export type KolossosAbilities = "Charge" | "Grab"
-export type KolossosAnimationTracks = {Moveset : {[AbilityAnimations] : AnimationTrack}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
+export type KolossosAnimationTracks = {Moveset : {["Charge"] : {[ChargeAnimations] : AnimationTrack}, ["Grab"] : {[GrabAnimations] : AnimationTrack}}, Movement : {[PrimitiveAnimations] : AnimationTrack}}
+
 
 return KolossosData

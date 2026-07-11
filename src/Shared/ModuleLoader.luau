@@ -1,10 +1,38 @@
 --!strict
 
---- table of functions that modules usually contain for initialization
+--- table of function names that modules usually contain for initialization
 local INIT_FUNCTIONS = {
 	"Init";
 	"init";
 }
+
+
+local function errorHandler(module : ModuleScript, err: string)
+	Debug(`!!! Loaded {module.Name} with Errors !!!`, true)
+	Debug(err, true)
+end;
+
+--[[
+	Loads a module, should be executed concurrently to avoid blocking/yielding the main thread.
+]]
+local function handleModule(module : ModuleScript)
+	local moduleData = require(module) :: any
+	if type(moduleData) ~= "table" then
+		return
+	end
+
+	for _, functionname in INIT_FUNCTIONS do
+		local moduleInitFunc = moduleData[functionname]
+		if moduleInitFunc then
+			moduleInitFunc(moduleData)
+			Debug(`Finished Loading {module.Name}!`, true)
+			break
+		end
+	end
+				
+	module:SetAttribute("Loaded", true)
+end;
+
 
 local ModuleLoader = {}
 
@@ -14,46 +42,31 @@ ModuleLoader.Debug = false
 	Loads a folder of modules.
 	@param Modules Folder - Folder of modules to load.
 ]]
-function ModuleLoader.Load(Modules: Folder)
-	if Modules:IsA("ModuleScript") then
-		for key in require(Modules) :: any do
-			if table.find(INIT_FUNCTIONS, key) then
-				Modules[key](Modules)
-			end
-		end
-		return
-	end
+function ModuleLoader.Load(target: Folder)
 
-	for _, Module: ModuleScript in Modules:QueryDescendants("ModuleScript") do
-		if not Module:GetAttribute("Disabled") and not Module:GetAttribute("Loaded") then
-			Debug(`Loading {(Module.Parent :: Instance).Name}/{Module.Name}...`, false)
-
-			xpcall(function()
-				local ModuleTable = require(Module) :: any
-				if type(ModuleTable) ~= "table" then
-					return
-				end
-
-				for _, functionname in INIT_FUNCTIONS do
-					local moduleInitFunc = ModuleTable[functionname]
-					if moduleInitFunc then
-						moduleInitFunc(ModuleTable)
-						Debug(`Finished Loading {Module.Name}!`, true)
-						break
+	pcall(function()
+			if target:IsA("ModuleScript") then
+				local moduleData = require(target) :: any
+				for key in moduleData :: any do
+					if INIT_FUNCTIONS[key] then
+						moduleData[key](target)
 					end
 				end
-				
-				Module:SetAttribute("Loaded", true)
-			end, function(err: string)
-				Debug(`!!! Loaded {Module.Name} with Errors !!!`, true)
-				Debug(err, true)
-			end)
+			end
+	end, errorHandler, target)
 
-		end
-	end
+	for _, module : ModuleScript in target:QueryDescendants("ModuleScript") do
+		if not module:GetAttribute("Disabled") and not module:GetAttribute("Loaded") then
+			Debug(`Loading {(module.Parent :: Instance).Name}/{module.Name}...`, false)
+			pcall(function()
+				handleModule(module)
+			end, errorHandler, module)
+		end;
+	end;
 
 	ModuleLoader.Loaded = true
-end
+end;
+
 
 function Debug(Message: string, Important: boolean)
 	if ModuleLoader.Debug then

@@ -74,7 +74,7 @@ function CastService.new<Mode, Target>(
     if CosmeticBulletTemplate then
         local projectilesFolder = Instance.new("Folder")
         projectilesFolder.Name = CosmeticBulletTemplate.Name .. " Folder"
-        projectilesFolder.Parent = workspace
+        projectilesFolder.Parent = workspace.Map.Game.Objects
         Janitor:Add(projectilesFolder, "Destroy")
         
         FastCastBehavior.CosmeticBulletContainer = projectilesFolder

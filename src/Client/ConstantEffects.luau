@@ -20,7 +20,6 @@ local windowFocused : boolean = true
 --[[
 	Some effects that are constant across all characters,
 	also handles rebinding the shiftlock key to ctrls.
-	TODO: This is pretty bad though, just in general :p
 ]]
 local ClientInit = {}
 
@@ -47,20 +46,20 @@ function ClientInit.Init()
 
 	Player.CharacterAdded:Connect(function(Char : Model)
 		RunService:UnbindFromRenderStep("FollowHead")
-		local RootPart : BasePart = Char:WaitForChild("RootPart", 6) :: BasePart
-		local Humanoid : Humanoid = Char:WaitForChild("Humanoid", 6) :: Humanoid
-		if not RootPart or not Humanoid then 
+		local rootPart  = Char:WaitForChild("RootPart", 6) :: BasePart
+		local humanoid  = Char:WaitForChild("Humanoid", 6) :: Humanoid
+		if not rootPart or not humanoid then 
 			return;
 		end;
 		
 		local head : Bone
 		
-		for _, Bone in RootPart:GetDescendants() do
+		for _, Bone in rootPart:GetDescendants() do
 			if Bone:IsA("Bone") then
 				if Bone:GetAttribute("Custom") and Bone:GetAttribute("Custom") == "Head" then
 					head = Bone
 				else
-					head = (RootPart:FindFirstChild("Head", true) :: Bone or RootPart:FindFirstChild("head", true) :: Bone)
+					head = (rootPart:FindFirstChild("Head", true) :: Bone or rootPart:FindFirstChild("head", true) :: Bone)
 				end
 			end
 		end
@@ -72,8 +71,8 @@ function ClientInit.Init()
 			end;
 
 
-			local ObjectSpace = RootPart.CFrame:ToObjectSpace(head.WorldCFrame)
-			Humanoid.CameraOffset = Humanoid.CameraOffset:Lerp(ObjectSpace.Position + Vector3.new(0, -4, 0), DeltaTime * 50)
+			local objectSpace = rootPart.CFrame:ToObjectSpace(head.WorldCFrame)
+			humanoid.CameraOffset = humanoid.CameraOffset:Lerp(objectSpace.Position + Vector3.new(0, -4, 0), DeltaTime * 50)
 		end)
 	end)
 end;

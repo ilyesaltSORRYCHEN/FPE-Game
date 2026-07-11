@@ -19,7 +19,8 @@ local Entity = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Entity)
 local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
 local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
 local StateMachine = require(ReplicatedStorage.Shared.Packages.StateMachine.StateMachine)
-local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.Components.Types)
+local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.StateMachineTypes)
+local MultiplierService = require(ReplicatedStorage.Shared.Services.MultiplierService.MultiplierService)
 local CharacterCreator	= require(Dependencies.Factory)
 
 local Types				= require(Shared.Types)
@@ -29,7 +30,7 @@ local Characters		= require(Server.Characters.CharacterRegistry)
 local CharacterConfig	= require(Server.Characters.Config)
 local CharacterSystemsManager = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.CharacterSystemsManager)
 local ServerComponents = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.ServerComponents)
-local DamageService = require(ServerScriptService.Server.ServerSystems.DamagaService.DamageService)
+local DamageService = require(ServerScriptService.Server.ServerSystems.DamageService.DamageService)
 local CharacterService_ServerDefaultStates = require(Dependencies.ServerDefaultStates)
 
 ---TODO:local EffectService		= require(Server.ServerSystems.StatusEffectService.EffectService)
@@ -60,16 +61,24 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		return nil;
 	end;
 	
-	if CharacterManager._activeCharacterInstances[Player.UserId] then
-		CharacterManager._activeCharacterInstances[Player.UserId]:Destroy()
-		CharacterManager._activeCharacterInstances[Player.UserId] = nil
-	end
-	
 	local ActorClass = Characters[CharacterName] :: ServerTypes.DefaultCharacter
 	
 	local Data : ServerTypes.DefaultCharacterData = ActorClass.Data or (ActorClass.GetData and ActorClass.GetData()) -- gonna eventually replace this with just ActorClass.GetData()
 	assert(Data, `No data field for the actor {CharacterName}`)
+	
+	local oldCharObj = CharacterManager._activeCharacterInstances[Player.UserId]
+	if oldCharObj then
+		if oldCharObj.Initializing then
+			warn("Cannot create new player until the old one stopped initializing (don't immediately call .new after .new)")
+			return nil
+		end
+		oldCharObj:Destroy()
+	end
+
 	local CharacterInstance: ServerTypes.RuntimeCharacterObject = {} :: ServerTypes.RuntimeCharacterObject
+	CharacterManager._activeCharacterInstances[Player.UserId] = CharacterInstance
+
+	CharacterInstance.Initializing = true
 
 	--Data:Init
 	---Now, lets link the characters
@@ -98,14 +107,18 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 
 	Janitor:Add(damagableComponent)
 
+	-- Add the player's damage source component
+	local damageSource = DamageService.CreateDamageSource("CharacterObject", CharacterInstance)
+	Janitor:Add(damageSource)
+
 	-- Set some stuff
 	CharacterInstance.Player    = Player
 	CharacterInstance.Character = newCharacter
 	CharacterInstance.CharacterName = CharacterName
 	CharacterInstance.Type = Data.Type
-	CharacterInstance.Multipliers = newCharacter:FindFirstChild("Multipliers") :: Folder
 	CharacterInstance.Janitor = Janitor
 	CharacterInstance.DamagableComponent = damagableComponent
+	CharacterInstance.DamageSourceComponent = damageSource
 
 	CharacterInstance._chronoPlayerEntity = chronoPlayerEntity
 	CharacterInstance._hurtboxId = hurtboxId
@@ -114,7 +127,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	assert(ActorClass, `Actor with the type {Data.Type} and name {CharacterName} does not exist`)
 	
 
-	-- Initliaze the state machine
+	-- initialize the state machine
 	local statemachine: StateMachineTypes.StateMachine = StateMachine.new()
 
 	if ActorClass.GetStates then 
@@ -137,7 +150,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 
 		CHARACTER_WORLD:set(actorEntity, ServerComponents.CharacterObject, CharacterInstance) -- Add extra component for all actors
 
-		CharacterSystemsManager.InitSystems(CHARACTER_WORLD, actorEntity)
+		CharacterSystemsManager.InitSystems(actorEntity)
 	else
 		warn(`No actor constructor (.InitActor) exists for {CharacterName}`)
 	end
@@ -150,9 +163,10 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		local modules = ActorClass.GetAbilityModules()
 		for _, v in modules do
 			if not v:IsA("ModuleScript") then continue end;
-
+			print(v)
 			local abilityModule = require(v) :: {InitAbility: (ServerTypes.RuntimeCharacterObject) -> ()}
 			if typeof(abilityModule) ~= "table" then continue end;
+			print(abilityModule)
 			
 			if abilityModule.InitAbility then
 				abilityModule.InitAbility(CharacterInstance)
@@ -187,11 +201,9 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 	
 	-- Start the main loop
 	local conn = RunService.Heartbeat:Connect(function(dt: number)
-		statemachine:Update()
+		StateMachine.Update(statemachine)
 	end)
 	Janitor:Add(conn)
-
-	CharacterManager._activeCharacterInstances[Player.UserId] = CharacterInstance
 
 	local self = setmetatable(CharacterInstance, CharacterService) :: (ServerTypes.RuntimeCharacterObject)
 
@@ -199,6 +211,7 @@ function CharacterService.new(Player : Player, CharacterName : Types.CharacterNa
 		self:Destroy()
 	end))
 
+	CharacterInstance.Initializing = false
 	return self
 end;
 
@@ -207,12 +220,19 @@ end;
 	@within CharacterService
 ]]
 function CharacterService.Destroy(self: ServerTypes.RuntimeCharacterObject)
+	if self.Initializing then
+		warn("Player cannot be destroyed as they're still being initialized (don't call destroy immediately after new)")
+		return
+	end
+	
 	if self._isDestroyed then
 		warn(debug.traceback(`Tried to destroy twice`))
 		return
 	end
 	self._isDestroyed = true
+
 	self.Janitor:Destroy()
+
 	if self.ActorEntity then
 		CHARACTER_WORLD:delete(self.ActorEntity)
 	end
@@ -220,7 +240,12 @@ function CharacterService.Destroy(self: ServerTypes.RuntimeCharacterObject)
 	if self._chronoPlayerEntity then
 		Entity.Destroy(self._chronoPlayerEntity)
 	end
+	
 	CharacterManager._activeCharacterInstances[self.Player.UserId] = nil
+
+	if self.Player then
+		Network.Character.packets.DestroyClientCharacter.sendTo(nil, self.Player)
+	end
 end
 
 function CharacterService.SetNetworkOwner(self: ServerTypes.RuntimeCharacterObject, Player: Player?)

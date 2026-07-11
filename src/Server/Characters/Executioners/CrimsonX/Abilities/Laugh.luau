@@ -24,8 +24,8 @@ local AbilityConfig: ServerTypes.AbilityConfig = {
 
 local CharacterWorld = CharacterManager.GetWorld()
 
-local AmountPerLaugh = CrimsonX_Config.AMOUNT_PER_LAUGH
-local MaxAmount = CrimsonX_Config.MAX_LAUGH
+local AmountPerLaugh = 15
+local MaxAmount = 100
 
 function Laugh.InitAbility(characterObject: ServerTypes.RuntimeCharacterObject)
     local player = characterObject.Player

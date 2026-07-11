@@ -26,19 +26,17 @@ for Type, IsEXE in pairs({ ["Survivors"] = false, ["Executioners"] = true }) do
 			local charInit = require((Character :: any)[`{Character.Name}.Init`]) :: ServerTypes.DefaultCharacter
 			Characters[Character.Name :: Types.CharacterName] = charInit
 
-			-- Init their respective Fx networks too
-			local sharedCharInit = require((sharedCharFolder :: any)[`{Character.Name}.Init`]) :: {GetFxModule: () -> (ModuleScript)}
-			if sharedCharInit.GetFxModule then
-				local fxModule = sharedCharInit.GetFxModule()
+			if charInit.GetFxModule then
+				local fxModule = charInit.GetFxModule()
 				if typeof(fxModule) == "Instance" then
-					local fxObjects = require(sharedCharInit.GetFxModule()) :: any
+					local fxObjects = require(fxModule) :: any
 					FxService.Init(Character.Name, fxObjects)
 				else
-					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name}`)
+					print(`.GetFxModule() doesn't return a ModuleScript for {Character.Name} on the server`)
 				end
 			else
 				if IS_DEBUG then
-					warn(`No .GetFxModule() method exists for {Character.Name}.Init`)
+					warn(`No .GetFxModule() method exists for {Character.Name}.Init on the server`)
 				end
 			end
 

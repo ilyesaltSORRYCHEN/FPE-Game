@@ -21,7 +21,10 @@ for _, Asset : BasePart in CollectionService:GetTagged("Transparent") do
 		Asset.CastShadow = false -- I know it's already transparent, but just for good measure
 		Asset.CanCollide = false
 		Asset.Anchored = true
-		Asset:ClearAllChildren()
+		for _, v in Asset:GetChildren() do
+			if v:IsA("Attachment") or v:IsA("Bone") or v:IsA("PathfindingLink") then continue end
+			v:Destroy()
+		end
 	end
 end
 

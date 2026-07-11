@@ -2,7 +2,7 @@
 
 --[[
     Initializes CrimsonX
-	author: @awsomegamoraing
+	author: @awsomegamoraing (ft. memes)
 ]]
 
 local Players		    = game:GetService("Players")
@@ -18,15 +18,17 @@ local CrimsonX = script.Parent
 
 local Dependencies = CrimsonX.Dependencies
 
-local Crimson_Fx_ModuleInstance = ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Fx"]
-local CrimsonX_Fx = require(ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Fx"])
-local CrimsonX_Network = require(ReplicatedStorage.Shared.Characters.Executioners.CrimsonX.Dependencies["CrimsonX.Network"])
-local AbilityPacketsHandler = require(ReplicatedStorage.Shared.Characters.Network.AbilityPacketsHandler)
-local GeneralFx = require(ReplicatedStorage.Shared.Utilities.GeneralFx)
+local Crimson_Fx_ModuleInstance = Dependencies["CrimsonX.Fx"]
+local PathfindTypes = require(ReplicatedStorage.Shared.Services.PathfindService.Dependencies.PathfindTypes)
+local PathfindService = require(ReplicatedStorage.Shared.Services.PathfindService.PathfindService)
+local CrimsonX_Fx = require(Crimson_Fx_ModuleInstance)
+
+local AbilityPacketsHandler = require(Shared.Characters.Network.AbilityPacketsHandler)
+local GeneralFx = require(UtilFolder.GeneralFx)
 
 local Data         = require(Dependencies["CrimsonX.Data"])
 local Network      = require(Dependencies["CrimsonX.Network"])
-const CONFIG	   = require(Dependencies["CrimsonX.Config"])
+local CrimsonX_Config = require(Dependencies["CrimsonX.Config"])
 
 local Types        = require(Shared.Types)
 
@@ -34,18 +36,23 @@ local jecs              = require(Shared.Packages.Jecs.jecs)
 local SoundUtilities	= require(UtilFolder.SoundUtilities)
 local Utilities	        = require(UtilFolder.Utilities)
 
+local PlayersFolder = workspace.Players
+local SurvivorsFolder = PlayersFolder.Survivors
+
 local CrimsonXSounds	= CrimsonX.Sounds
 local CrimsonXVFX	= CrimsonX.VFX
 
 local Voicelines	  = CrimsonXSounds.Voicelines
 
 local Entertainment = {
-	Current = CONFIG.LAUGH_STARTING_AMOUNT;
-	AmountPerLaugh = CONFIG.AMOUNT_PER_LAUGH;
-	Max = CONFIG.MAX_LAUGH;
+	Current = 0;
+	AmountPerLaugh = 15;
+	Max = 100;
 }
 
-function setupBeaconButton(characterClassObject: Types.ClientCharacterObject<any,any,any>, NewBeacon: Model, beaconId: number)
+local Pathfinder: PathfindTypes.Pathfinder
+
+local function setupBeaconButton(characterClassObject: Types.ClientCharacterObject<any,any,any>, NewBeacon: Model, beaconId: number)
 	local Character = characterClassObject.Character
 	local Player = Players:GetPlayerFromCharacter(Character) :: Player
 
@@ -58,7 +65,10 @@ function setupBeaconButton(characterClassObject: Types.ClientCharacterObject<any
 
 	local NewStaticUI = CrimsonXVFX.UI.StaticEffect:Clone()
 	NewStaticUI.Parent = PlayerGui
-	NewStaticUI.Static.Enabled = true
+	local staticModule = require((NewStaticUI :: any).Static) :: {Init: () -> ()}
+	if staticModule.Init then
+		task.spawn(staticModule.Init)
+	end
 	NewStaticUI.ImageLabel.ImageTransparency = 1
 	NewStaticUI.ImageLabel.Visible = true
 
@@ -91,7 +101,6 @@ function setupBeaconButton(characterClassObject: Types.ClientCharacterObject<any
 		task.delay(2, function()
 			if not Character or not Root then return end
 
-			--Network.packets.Teleport.send(NewBeacon)
 			NewStaticUI.ImageLabel.ImageTransparency = 0
 			CrimsonXSounds.Static:Play()
 
@@ -131,11 +140,59 @@ function setupBeaconButton(characterClassObject: Types.ClientCharacterObject<any
 	end)
 end
 
+local function chooseSurvivorForSeek(charRoot: BasePart, camera: Camera): Model?
+	local survivors = SurvivorsFolder:GetChildren()
+	if #survivors == 0 then
+		return nil
+	end
+
+	local farthestChar: Model = survivors[1] :: Model
+	local closestViewedChar: Model? = nil
+
+	for _, survivor: Model in survivors do
+		if not survivor:IsA("Model") then continue end
+		local survivorRoot = survivor.PrimaryPart
+		if not survivorRoot then continue end
+
+		-- Update farther (if we haven't found a closest viewed char yet)
+		if not closestViewedChar then
+			if (survivorRoot.Position - charRoot.Position).Magnitude > ((farthestChar.PrimaryPart :: BasePart).Position - charRoot.Position).Magnitude then
+				farthestChar = survivor
+			end
+		end
+
+		-- Check if survivior is in line of sight
+		local _, isView = camera:WorldToViewportPoint(survivorRoot.Position)
+		if not isView then
+			print(`{survivor.Name} cannot be viewed by the camera`)
+			continue 
+		end
+		-- Check if something is blocking
+		local result = workspace:Raycast(camera.CFrame.Position, (survivorRoot.Position - camera.CFrame.Position) * .95)
+		if result then 
+			print(`{survivor.Name} is blocked by a solid object {result.Instance}`)
+			continue
+		end
+		
+		if closestViewedChar then
+			-- If this survivor is closer to us than the older one, then select him
+			if (survivorRoot.Position - charRoot.Position).Magnitude < ((closestViewedChar.PrimaryPart :: BasePart).Position - charRoot.Position).Magnitude then
+				closestViewedChar = survivor
+			end
+		else
+			closestViewedChar = survivor
+		end
+	end
+	
+	local chosenCharacter: Model = closestViewedChar or farthestChar
+	return chosenCharacter
+end
+
 local CrimsonXInit = {
 	GetAbilities = Data.GetAbilities;
 	Connections = {};
 	
-	["MainAttack"] = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
+	["MainAttack"] = function(characterClassObject : ClientCrimsonXObject)
 		local Character       = characterClassObject.Character
 
 		local AnimationTracks = characterClassObject.AnimationTracks
@@ -153,7 +210,7 @@ local CrimsonXInit = {
 		M1:Play()
 		AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_MainAttack, characterClassObject)()
 	end;
-	["Beacon"]   = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
+	["Beacon"]   = function(characterClassObject : ClientCrimsonXObject)
 		local Character       = characterClassObject.Character
 		local Root            = characterClassObject.HumanoidRootPart
 		local StateMachine	  = characterClassObject.StateMachine
@@ -166,42 +223,130 @@ local CrimsonXInit = {
 		AnimationTracks.Moveset.BeaconPlace:Play()
 		
 		AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_PlaceBeacon, characterClassObject)(Root.CFrame * CFrame.new(Vector3.new(0, -2.4, -4)))
-		-- Network.packets.PlaceBeacon.send({
-		-- 	CFrame = Root.CFrame * CFrame.new(Vector3.new(0, -2.4, -4)) * CFrame.Angles(0, math.rad(math.random(0, 360)), 0);
-		-- 	BeaconType = "Default";
-		-- 	Delay = 2.15;
-		-- }, Player)
-
 	end;
 	
-	["Seek"]	 = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
-		--CHARGE_PACKET.send("Seeking")
+	["Seek"]	 = function(characterClassObject : ClientCrimsonXObject)
 		local character       = characterClassObject.Character
 		local root            = characterClassObject.HumanoidRootPart
 		local statemachine	  = characterClassObject.StateMachine
 		local animationTracks = characterClassObject.AnimationTracks
-
-		local Player = Players:GetPlayerFromCharacter(character)
-
-		local SeekRun		  = animationTracks.Moveset.Seek
-		SeekRun.Looped = true
-
-		SeekRun:Play()
-		Network.packets.Seek.send(CONFIG.SEEK_SPEED, Player)
-
-		statemachine:Switch("Ability", Data.Seek.State)
-		SoundUtilities.PlaySound(root, Voicelines.MyHands, true)
+		local camera          = characterClassObject.Camera
+		local hum             = character:FindFirstChild("Humanoid") :: Humanoid
+		
+		local ChaseTheme = CrimsonXSounds.Moveset.Seek.Chase
+		ChaseTheme:Play()
+		
+		local chosenCharacter = chooseSurvivorForSeek(root, camera) :: Model
+		if not chosenCharacter then return end
+		local chosenCharRoot = chosenCharacter:FindFirstChild("HumanoidRootPart") :: BasePart
+		
+		local StartingDistance = (root.Position - chosenCharRoot.Position).Magnitude
+		
+		print("Chosen character for seek:", chosenCharacter)
 
 		local speedMultiplier = characterClassObject.ActorMultipliers.Speed
-		speedMultiplier:AddMultiplier("Seek", 0)
-		speedMultiplier:TweenMultiplier("Seek", 1, 12, Enum.EasingStyle.Quad, Enum.EasingDirection.In, false, true)
+		local FOVMultiplier = characterClassObject.ActorMultipliers.FieldOfView
 
-		--EcsSystems.Flash(character, CrimsonXWorld:get(CrimsonXEntity, Data.Laugh.Flash) :: Components.FlashComponent)
-		GeneralFx.Flash.PlayFx(character, {})
+		local walkTarget
+		local isJump: boolean = false
+		
+		Pathfinder.WaypointStartMove = function(waypoint: PathfindTypes.WaypointData)
+			isJump = waypoint.Action == Enum.PathWaypointAction.Jump
+		 	walkTarget = waypoint.Position
+		end
 
-		statemachine.OnSwitched:Once(function()
-			SeekRun:Stop()
+		
+		Pathfinder.GoalReached = function()
+			print("goal reached")
+			SoundUtilities.PlaySound(root, CrimsonXSounds.Moveset.Seek.Land, true)
+			statemachine:Switch("Idle")
+			
+			task.delay(0.45, function()
+				SoundUtilities.PlaySound(root, CrimsonXSounds.Moveset.Seek.Scream, true)
+			end)
+		end
+
+		local hasPathStarted = false
+
+		Pathfinder.PathfindStart = function()
+			if hasPathStarted then
+				return
+			end
+			hasPathStarted = true
+			statemachine:Switch("Ability", Data.Seek.State)
+
+			SoundUtilities.PlaySound(root, Voicelines.MyHands, true)
+			GeneralFx.Flash.PlayFx(character, {})
+			
+			speedMultiplier:AddMultiplier("Seek", 5)
+			speedMultiplier:TweenMultiplier("Seek", 30, 12, Enum.EasingStyle.Quad, Enum.EasingDirection.In, true, true)
+			
+			FOVMultiplier:AddMultiplier("Seek", 1)
+			FOVMultiplier:TweenMultiplier("Seek", .5, .7)
+			local thread = task.delay(1,function()
+				FOVMultiplier:TweenMultiplier("Seek", 1.25, 12, Enum.EasingStyle.Quad, Enum.EasingDirection.In, true, true)
+			end)
+
+			local SeekRun = animationTracks.Moveset.Seek
+			SeekRun.Looped = true
+
+			SeekRun:Play()
+			
+			AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Seek, characterClassObject)(chosenCharacter.Name)
+
+			local destroyConn = chosenCharacter.Destroying:Connect(function()
+				statemachine:Switch("Idle")
+			end)
+
+			statemachine.OnSwitched:Once(function()
+				destroyConn:Disconnect()
+				ChaseTheme:Stop()
+				Pathfinder:StopMove()
+				RunService:UnbindFromRenderStep("Seek")
+				speedMultiplier:RemoveMultiplier("Seek")
+				FOVMultiplier:RemoveMultiplier("Seek")
+
+				if SeekRun then
+					SeekRun:Stop()
+				end
+
+				if coroutine.status(thread) ~= "dead" then
+					coroutine.close(thread)
+				end
+			end)
+		end
+
+		Pathfinder:MoveToPart(chosenCharacter)
+
+		RunService:BindToRenderStep("Seek", Enum.RenderPriority.Input.Value + 2, function(Elapsed: number)
+			if not chosenCharRoot then
+				return
+			end
+			
+			local Distance = (root.Position - chosenCharRoot.Position).Magnitude
+			
+			if Distance <= CrimsonX_Config.SEEK_MIN_CHASE then
+				ChaseTheme.PlaybackSpeed = 1.4
+			elseif Distance >= StartingDistance then
+				ChaseTheme.PlaybackSpeed = 0.5
+			else
+				local Alpha = (Distance - CrimsonX_Config.SEEK_MIN_CHASE) / (StartingDistance - CrimsonX_Config.SEEK_MIN_CHASE)
+				ChaseTheme.PlaybackSpeed = (1 - Alpha) * 1.4
+			end
+			
+			hum:MoveTo(walkTarget or root.Position)
+			hum.Jump = isJump
 		end)
+		
+		-- If the path takes way too long to calculate
+		task.delay(5, function()
+			if not hasPathStarted then
+				ChaseTheme:Stop()
+				Pathfinder:StopMove()
+				RunService:UnbindFromRenderStep("Seek")
+			end
+		end)
+
 	end;
 	
 	["Frisky Play"] = function(characterClassObject : ClientCrimsonXObject, CrimsonXWorld : jecs.World, CrimsonXEntity : jecs.Entity)
@@ -218,7 +363,8 @@ local CrimsonXInit = {
 		
 		FriskyStance:Play()
 		
-		Network.packets.Frisky_Play.send(nil, Player)
+		--Network.packets.Frisky_Play.send(nil, Player)
+		AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_FriskyPlay, characterClassObject)()
 		
 		statemachine.OnSwitched:Once(function()
 			FriskyStance:Stop()
@@ -240,14 +386,14 @@ function CrimsonXInit.Laugh(characterClassObject : ClientCrimsonXObject, Crimson
 	SoundUtilities.PlaySound(root, CrimsonXSounds.Voicelines.Laugh, true)
 	statemachine:Switch("Ability", Data.Laugh.State)
 	
-	Entertainment.Current = math.min(Entertainment.Current + CONFIG.AMOUNT_PER_LAUGH, CONFIG.MAX_LAUGH)
+	Entertainment.Current = math.min(Entertainment.Current + 15, 100)
 	
 	Utilities:TweenBar(CrimsonXInit.NewMeter.Bar, {
 		Min = Entertainment.Current;
-		Max = CONFIG.MAX_LAUGH;
+		Max = 100;
 		Speed = 0.5;
 	})
-	AbilityPacketsHandler.FireAbility(CrimsonX_Network.packets.AbilityPacket_Laugh, characterClassObject)()
+	AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Laugh, characterClassObject)()
 end
 
 
@@ -258,7 +404,7 @@ function CrimsonXInit:UseAbility(characterClassObject : ClientCrimsonXObject, ab
 	end;
 
 	if CrimsonXInit[abilityName] then 
-		CrimsonXInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
+		CrimsonXInit[abilityName](characterClassObject)
 	else
 		-- If the ability name is not found, use the default (which is directly firing off the ability packet)
 		local mainPacket = (Network.packets :: any)[`AbilityPacket_{abilityName}`]
@@ -278,7 +424,8 @@ function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animatio
 	if RunService:IsServer() then 
 		return nil;
 	end;
-	
+	local char = characterClassObject.Character
+
 	local Player = Players:GetPlayerFromCharacter(characterClassObject.Character) :: Player
 	local PlayerGui = Player.PlayerGui
 	local GameUI = PlayerGui:WaitForChild("GameUI", 15) :: typeof(PlayerGui.GameUI)
@@ -287,32 +434,20 @@ function CrimsonXInit:Init(characterClassObject : ClientCrimsonXObject, animatio
 	NewMeter.Parent = GameUI.Character
 	
 	CrimsonXInit.NewMeter = NewMeter
-	local beaconAdded = CrimsonX_Fx.SummonBeacon.OnFxPlayed:Connect(function(beaconModel: Model, id: number, ownerUsername: string)
+
+	self.Connections.BeaconAdded = CrimsonX_Fx.SummonBeacon.OnFxPlayed:Connect(function(beaconModel: Model, id: number, ownerUsername: string)
 		if Player.Name ~= ownerUsername then return end
 		setupBeaconButton(characterClassObject, beaconModel, id)
 	end)
 
-	characterClassObject._janitor:Add(beaconAdded)
-
-	--[[self.Connections.IdleTap = animationTracks.Movement.Idle:GetMarkerReachedSignal("Step"):Connect(function()
-		if Humanoid.MoveDirection.Magnitude < 0.5 and Humanoid.FloorMaterial ~= Enum.Material.Air then
-			BaseNetwork.Utilities.packets.Sound.send({
-				Origin = characterClassObject.HumanoidRootPart;
-				Sound = CrimsonXSounds.Movement.Step;
-				Play = true;
-			}, Players:GetPlayerFromCharacter(Character))
-		end
-	end)]]
-	
-	Data.construct(characterClassObject.HumanoidRootPart, animationTracks)
-	
+	Pathfinder = PathfindService.new({
+		AgentRadius = 5,
+		WaypointSpacing = 12
+	}, char)
+	characterClassObject._janitor:Add(Pathfinder)
 	return self.Connections :: {RBXScriptConnection}
 end;
 
 type ClientCrimsonXObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.CrimsonXAnimationTracks>
-
---type BeaconType = Model : {PrimaryPart : BasePart, Behavior : ModuleScript}
---[[type BeaconContents = {Origin : BasePart, Behavior : ModuleScript}
-type CrimsonXBeacon = Model<BeaconContents>]]
 
 return CrimsonXInit

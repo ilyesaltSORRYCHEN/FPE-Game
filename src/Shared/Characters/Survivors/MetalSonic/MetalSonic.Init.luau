@@ -4,53 +4,43 @@
     Initializes MetalSonic, the dependencies shouldn't
     be used outside of this.
 
-	author: @awsomegamoraing
+	author: @awsomegamoraing (ft. @ilyesalt_acc)
 ]]
 
 local Players		    = game:GetService("Players")
 local RunService		= game:GetService('RunService')
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService  = game:GetService('UserInputService')
-local TweenService		= game:GetService('TweenService')
+local Client			= Players.LocalPlayer.PlayerScripts:WaitForChild("Client")
 local Shared            = ReplicatedStorage.Shared
 
-local Assets = Shared.Assets
-local Packages = Shared.Packages
 local UtilFolder = Shared.Utilities
-
-local Sounds = Assets.Sounds
 
 local MetalSonic = script.Parent
 local MetalSonicSounds = MetalSonic.Sounds
 
-local AnimationsTracks   = MetalSonic.Animations
 local Dependencies = MetalSonic.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
 
 local Data         = require(Dependencies["MetalSonic.Data"])
 local Network      = require(Dependencies["MetalSonic.Network"])
+local MetalUtils   = require(Dependencies["MetalSonic.Utilities"])
 const CONFIG	   = require(Dependencies["MetalSonic.Config"])
 
+local Player	   = Players.LocalPlayer :: Player
+local Mouse		   = Player and Player:GetMouse() :: Mouse
+
 local Types        = require(Shared.Types)
-local AbilityUtils = require(UtilFolder.AbilityUtilities)
 local BaseNetwork  = require(Shared.BaseNetwork)
-local jecs              = require(Packages.Jecs.jecs)
-local Signal        = require(Packages.Signal)
-local SoundUtilities	= require(UtilFolder.SoundUtilities)
 local Utilities	        = require(UtilFolder.Utilities)
-local SprintHandler = require(Shared.ClientSystems.MotionHandlers.BaseMovement.BaseMovement)
+local SettingsHandler	= require(Client.SettingsHandler.SettingsHandler)
+local AbilityPacketsHandler = require(Shared.Characters.Network.AbilityPacketsHandler)
+
+-- Inputs
+local PlayerKeybinds = SettingsHandler:Get("Keybinds")
+local KeyboardBinds = PlayerKeybinds["Keyboard"]["Abilities"] :: {[number] : Enum.KeyCode}
+local GamepadBinds = PlayerKeybinds["Gamepad"]["Abilities"]   :: {[number] : Enum.KeyCode}
 
 local TurningToMouse = false
-
-local function SetMass(Character : Model, Bool : boolean)
-	for _, Part in Character:GetDescendants() do
-		if Part:IsA("BasePart") then
-			Part.Massless = true
-		end
-	end
-end
 
 local MetalSonicInit = {
 	GetAbilities = Data.GetAbilities;
@@ -58,227 +48,317 @@ local MetalSonicInit = {
 	
 	RepairIndex = 0;
 	IsRepairing = false;
+}
+
+MetalSonicInit["Charge"]   = function(metalSonic : MetalSonic)
+	local character       = metalSonic.Character
+	local humanoid        = metalSonic.Humanoid
+	local root            = metalSonic.HumanoidRootPart
+	local stateMachine	  = metalSonic.StateMachine
+	local animationTracks = metalSonic.AnimationTracks
+
+	local chargeData  = Data.Charge
+	local chargeState = chargeData.State
+	-- local ChargeZoom = Utilities:NewMultiplier(Character, "FieldOfView", "ChargeZoom", 1)
+	-- local speedMultiplier = metalSonic.ActorMultipliers.Speed
+	-- speedMultiplier:AddMultiplier("ChargeZoom", 1)
 	
-	["Charge"]   = function(characterClassObject : ClientMetalSonicObject, MetalSonicWorld : jecs.World, MetalSonicEntity : jecs.Entity)
-		local Character       = characterClassObject.Character
-		local humanoid        = characterClassObject.Humanoid
-		local root            = characterClassObject.HumanoidRootPart
-		local StateMachine	  = characterClassObject.StateMachine
-		local animationtracks = characterClassObject.AnimationTracks
-		
-		local Player = Players:GetPlayerFromCharacter(Character) :: Player
-		local Mouse = Player:GetMouse() :: Mouse
-		local CursorHandler = require(Player.PlayerScripts.Client.CursorHandler) :: {ForceShiftlock : (bool : boolean) -> ()}
-		
-		local State = Data.Charge.State
-		-- local ChargeZoom = Utilities:NewMultiplier(Character, "FieldOfView", "ChargeZoom", 1)
-		local speedMultiplier = characterClassObject.ActorMultipliers.Speed
-		speedMultiplier:AddMultiplier("ChargeZoom", 1)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	
+	local timer			= 0
+	local currentYSpeed = 0
+	local chargeTimer   = 0
+	local overdriveActive= false
+	local rayTimer		 = 0
+	local hitSomeone 	 = false
+	local hitWall 		 = false
+	
+	local savedWalkSpeed = humanoid.WalkSpeed
+	local chargeLoop 	 = animationTracks.Moveset.ChargeLoop
+	chargeLoop.Looped 	 = true ---so the animation keeps looping until stopped
 
-		local ChargeStartTrack = animationtracks.Moveset.ChargeStart
-		local ChargeTrack = animationtracks.Moveset.ChargeLoop
-		ChargeTrack.Looped = true
-		
-		local LinearVelocity = Instance.new("LinearVelocity")
-		local ChargeConnection : RBXScriptConnection
-		
-		--EcsSystems.Flash(Character, MetalSonicWorld:get(MetalSonicEntity, Data.Charge.Flash) :: Components.FlashComponent)
-		StateMachine:Switch("Ability", Data.Charge.State)
-		CursorHandler.ForceShiftlock(true)
-		animationtracks.Moveset.ChargeStart:Play()
+	local _chargemain : RBXScriptConnection
+	local _chargeconn : RBXScriptConnection
+	---LinearVelocity removed by bread: Whats the point of it being there if its disabled in the spawned function anyways
 
-		speedMultiplier:TweenMultiplier("ChargeZoom", .75, CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local _chargewindup : RBXScriptConnection
+	_chargewindup = RunService.RenderStepped:Connect(function(dT)
+		timer += dT
+
+		if timer >= CONFIG.CHARGE_OVERDRIVE_TIME then
+			print(humanoid.WalkSpeed)
+			overdriveActive = true
+			_chargewindup:Disconnect()
+			Utilities:Flash(character, chargeData.Flash)
+			stateMachine:Switch("Idle")
+		end
+	end)
+
+	local _cancelchargewindup : RBXScriptConnection
+	_cancelchargewindup = MetalUtils.trackChargeCancel(GamepadBinds, KeyboardBinds, _chargewindup)
+
+	-- CursorHandler.ForceShiftlock(true)
+	animationTracks.Moveset.ChargeStart:Play()
+	-- speedMultiplier:TweenMultiplier("ChargeZoom", .75, CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	
+	Network.packets.Charge.send({
+		Delay = CONFIG.CHARGE_DELAY;
+		Duration = chargeState.AbilityDuration;
+		Cancel = false;
+	})
+	stateMachine:Switch("Stunned",  chargeData["Windup State"])
+
+	stateMachine.OnSwitched:Once(function()
+		print(stateMachine:IsState("Idle"))
+		stateMachine:Switch("Ability", Data.Charge.State)
+		-- Disconnect the windup and cancel connections to remove the windup effect
+		-- and prevent a player from canceling after the velocity starts
+		_cancelchargewindup:Disconnect()
+		_chargewindup:Disconnect()
+
+		--[[speedMultiplier:TweenMultiplier(
+			"ChargeZoom",
+			1.5,
+			CONFIG.CHARGE_DELAY,
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.Out,
+			true,
+			true
+		)]]
+
+		chargeLoop:Play()
+		Utilities.SetModelProperties(character, "Massless", true, "BasePart")
+		-- Set massless to true on all the character's
+		-- parts to prevent velocity issues
+
+		TurningToMouse = true
+		_chargemain = RunService.RenderStepped:Connect(function(dt)
+			humanoid:Move(root.CFrame.LookVector * 150, false)
+			
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and overdriveActive then
+				currentYSpeed = math.min(currentYSpeed + CONFIG.ODC_ACCELERATE * dt, CONFIG.ODC_SPEED_Y)
+
+				local vel = root.AssemblyLinearVelocity
+				root.AssemblyLinearVelocity = Vector3.new(vel.X, currentYSpeed, vel.Z)
+			else
+				currentYSpeed = 0
+			end
+
+			rayTimer += dt
+			if rayTimer < 0.05 then
+				return
+			end
+			rayTimer = 0
+
+			local origin = root.Position
+			local direction = root.CFrame.LookVector * 5
+
+			local result = workspace:Raycast(origin, direction, params)
+
+			--- check for a raycast result to see if a victim was hit or a wall was crashed into.
+			if result then
+				local model = result.Instance:FindFirstAncestorOfClass("Model")
+
+				if model and model:FindFirstChild("Humanoid") then
+					if hitSomeone then
+						return
+					end
+					chargeTimer, hitSomeone = MetalUtils.chargeHitHandle(model)
+				else
+					_chargemain:Disconnect()
+					_chargeconn:Disconnect()
+					--[[ speedMultiplier:TweenMultiplier(
+						"ChargeZoom",
+						1,
+						CONFIG.CHARGE_DELAY,
+						Enum.EasingStyle.Quad,
+						Enum.EasingDirection.Out,
+						true,
+						true
+					)]]
+					MetalUtils.wallHitHandler(chargeState, result, animationTracks, root)
+					Utilities:Flash(character, chargeData.Wall)
+					stateMachine:Switch("Stunned", chargeData["Endlag State"])
+					stateMachine.OnSwitched:Once(function()
+						humanoid.WalkSpeed = savedWalkSpeed
+					end)
+					return
+				end
+			end
+		end)
+
+
+
+		_chargeconn = RunService.Heartbeat:Connect(function(dt)
+			chargeTimer += dt
+			if chargeTimer >= CONFIG.CHARGE_DURATION then
+				--[[speedMultiplier:TweenMultiplier(
+					"ChargeZoom",
+					1,
+					CONFIG.CHARGE_DELAY,
+					Enum.EasingStyle.Quad,
+					Enum.EasingDirection.Out,
+					true,
+					true
+				)]]
+				chargeLoop:Stop()
+				TurningToMouse = false
+				hitSomeone = false
+				_chargeconn:Disconnect()
+				_chargemain:Disconnect()
+				overdriveActive = false
+				humanoid.WalkSpeed = savedWalkSpeed ---set the walkspeed back to what it was before	
+				print(`returned walkspeed`)		
+				-- ChargeZoom:Destroy()
+				---speedMultiplier:RemoveMultiplier("ChargeZoom")
+				Utilities.SetModelProperties(character, "Massless", false, "BasePart")
+				return
+			end
+
+			AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Charge, metalSonic)()
+		end)
+	end)
+
+
+	---ends the charge
+	task.delay(chargeState.AbilityDuration + 1.5, function()			
+		-- speedMultiplier:TweenMultiplier("ChargeZoom", 1, CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, true, true)
 		-- TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		-- 	Value = 0.75;
-		-- }):Play() -- memes tagged
-		
-		Network.packets.Charge.send({
-			Delay = CONFIG.CHARGE_DELAY;
-			Duration = State.AbilityDuration;
-		}, Player)
-		
-		task.delay(CONFIG.CHARGE_DELAY, function()
-			if not Character or not root or not StateMachine then return end
-			
-			LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
-			LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-			LinearVelocity.PrimaryTangentAxis = Vector3.new(1, 0, 0)
-			LinearVelocity.SecondaryTangentAxis = Vector3.new(0, 0, 1)
-			LinearVelocity.Attachment0 = root.RootAttachment
-			LinearVelocity.Parent = Character
-			LinearVelocity.MaxForce = math.huge
-			LinearVelocity.Enabled = false
-			
-			speedMultiplier:TweenMultiplier("ChargeZoom", 1.5, CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, true, true)
-			-- TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			-- 	Value = 1.5;
-			-- }):Play()
-			
-			ChargeTrack:Play()
-			SetMass(Character, true)
-			TurningToMouse = true
-			ChargeConnection = RunService.RenderStepped:Connect(function()
-				if not Character or not root or not StateMachine or not LinearVelocity then return end
-				humanoid:Move(root.CFrame.LookVector * 150, false)
-			end)
-		end)
-		
-		task.delay(State.AbilityDuration - (State.AbilityDuration / State.AbilityDuration), function()
-			if not Character or not root or not StateMachine then return end
-			
-			speedMultiplier:TweenMultiplier("ChargeZoom", 1, CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, true, true)
-			-- TweenService:Create(ChargeZoom, TweenInfo.new(CONFIG.CHARGE_DELAY, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			-- 	Value = 1;
-			-- }):Play()
-			
-			ChargeTrack:Stop()
-			TurningToMouse = false
-			CursorHandler.ForceShiftlock(false)
-			ChargeConnection:Disconnect()
-			LinearVelocity:Destroy()
-			return
-		end)
-		
-		StateMachine.OnSwitched:Once(function()
-			if not Character or not root or not StateMachine then return end
-			
-			-- ChargeZoom:Destroy()
-			speedMultiplier:RemoveMultiplier("ChargeZoom")
-			SetMass(Character, false)
-			return
-		end)
-	end;
-};
+		-- 	Value = 1;
+		-- }):Play()
 
-MetalSonicInit["Self-Repair"] = function(characterClassObject : ClientMetalSonicObject, MetalSonicWorld : jecs.World, MetalSonicEntity : jecs.Entity)
-	local Character       = characterClassObject.Character
-	local Root            = characterClassObject.HumanoidRootPart
-	local StateMachine	  = characterClassObject.StateMachine
-	local Animationtracks = characterClassObject.AnimationTracks
+		chargeLoop:Stop()
+		TurningToMouse = false
+		hitSomeone = false
+		---CursorHandler.ForceShiftlock(false)
+		_chargeconn:Disconnect()
+		_chargemain:Disconnect()
+		overdriveActive = false
+	end)	
+end
+
+MetalSonicInit["Self-Repair"] = function(metalSonic : MetalSonic)
+	local character       = metalSonic.Character
+	local root            = metalSonic.HumanoidRootPart
+	local stateMachine	  = metalSonic.StateMachine
+	local animTracks = metalSonic.AnimationTracks
+	local repairData = Data.Repair
 	
-	local RepairStart = Animationtracks.Moveset.RepairStart
-	RepairStart.Priority = Enum.AnimationPriority.Action3
+	local repairStart = animTracks.Moveset.RepairStart
+	repairStart.Priority = Enum.AnimationPriority.Action3
 	
-	local RepairLoop = Animationtracks.Moveset.RepairLoop
-	RepairLoop.Priority = Enum.AnimationPriority.Action2
-	RepairLoop.Looped = true
+	local repairLoop = animTracks.Moveset.RepairLoop
+	repairLoop.Priority = Enum.AnimationPriority.Action2
+	repairLoop.Looped = true
 	
-	local RepairEnd = Animationtracks.Moveset.RepairEnd
-	RepairEnd.Priority = Enum.AnimationPriority.Action2
+	local repairEnd = animTracks.Moveset.RepairEnd
+	repairEnd.Priority = Enum.AnimationPriority.Action2
 	
-	local Repair = Animationtracks.Moveset.Repair
-	Repair.Priority = Enum.AnimationPriority.Action4
+	local repair = animTracks.Moveset.Repair
+	repair.Priority = Enum.AnimationPriority.Action4
 	
 
-	local Player = Players:GetPlayerFromCharacter(Character) :: Player
-	local DividedInterval = CONFIG.REPAIR_INTERVAL / 2 -- This is so the transitioning is more quicker and perceivable
-	
-	if not Character or not Root or not StateMachine then return end
-	
-	StateMachine:Switch("Ability", Data.Repair.State)
-	RepairStart:Play()
-	RepairLoop:Play()
+	local player = Players:GetPlayerFromCharacter(character) :: Player
+		
+	stateMachine:Switch("Ability", repairData.State)
+	repairStart:Play()
+	repairLoop:Play()
 	
 	BaseNetwork.Utilities.packets.Sound.send({
-		Origin = Root;
+		Origin = root;
 		Sound = MetalSonicSounds.Moveset.Repair.RepairStart;
 		Play = true;
-	}, Player)
+	}, player)
 	
 	MetalSonicInit.IsRepairing = true
 	
 	repeat
-		if not Character or not Root or not StateMachine then return end
-		
-		task.wait(DividedInterval) -- First Wait Half (1/2)
-		if not Character or not Root or not StateMachine then return end
-		
-		Repair:Play()
+		task.wait(CONFIG.REPAIR_INTERVAL)
+	
+		repair:Play()
 		MetalSonicInit.RepairIndex += 1
-		Network.packets.Repair.send(CONFIG.HEAL_AMOUNT, Player) -- Maybe change this later so it uses a heal function that Cream also uses?
-		
-		task.wait(DividedInterval) -- Last Wait Half (2/2)
+		Utilities:Flash(character, repairData.Flash)
+		Network.packets.Repair.send(CONFIG.HEAL_AMOUNT, player)
 	until MetalSonicInit.RepairIndex >= CONFIG.REPAIR_MAX or not MetalSonicInit.IsRepairing
 	
-	if not Character or not Root or not StateMachine then return end -- sorry for the spam but we need this incase the character is destroyed
 	
 	BaseNetwork.Utilities.packets.Sound.send({
-		Origin = Root;
+		Origin = root;
 		Sound = MetalSonicSounds.Moveset.Repair.End;
 		Play = true;
-	}, Player)
+	})
 	
 	MetalSonicInit.RepairIndex = 0
 	MetalSonicInit.IsRepairing = false
 	
-	RepairLoop:Stop()
-	RepairEnd:Play()
+	repairLoop:Stop()
+	repairEnd:Play()
 	
-	StateMachine:Switch("Idle")
+	stateMachine:Switch("Idle")
 end
 
-function MetalSonicInit:UseAbility(characterClassObject : ClientMetalSonicObject, abilityName : Data.MetalSonicAbilities)
-	local StateMachine = characterClassObject.StateMachine 
-	if StateMachine:IsState("Ability") then
-		return;
-	end;
+MetalSonicInit["Orb"] = function(metalSonic : MetalSonic)
+	local rootPart            = metalSonic.HumanoidRootPart
+	local stateMachine	  = metalSonic.StateMachine
+	local animationTracks = metalSonic.AnimationTracks
+		
+	local OrbStartup = animationTracks.Moveset.OrbStartup
+	OrbStartup.Looped = false
+	OrbStartup:Play()
+	
+	stateMachine:Switch("Ability", Data.Orb.State)
+	TurningToMouse = true
+	
+	Network.packets.Orb.send({
+		Delay = OrbStartup.Length;
+		TargetPosition = Mouse.Hit.Position;
+	}, Player)
+	
+	task.delay(OrbStartup.Length, function()		
+		rootPart.AssemblyLinearVelocity = -rootPart.CFrame.LookVector * 100
+		TurningToMouse = false
+	end)
+end
+
+function MetalSonicInit:UseAbility(metalSonic : MetalSonic, abilityName : Data.MetalSonicAbilities)
+	local stateMachine = metalSonic.StateMachine 
+	if stateMachine:IsState("Ability") then
+		return
+	end
 
 	if MetalSonicInit[abilityName] then 
-		MetalSonicInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
-	end;
-end;
+		MetalSonicInit[abilityName](metalSonic)
+	end
+end
 
 
-function MetalSonicInit:Init(characterClassObject : ClientMetalSonicObject, animationTracks : Data.MetalSonicAnimationTracks) : ({RBXScriptConnection})?
+function MetalSonicInit:Init(metalSonic : MetalSonic, animationTracks : Data.MetalSonicAnimationTracks) : ({RBXScriptConnection})?
 	if RunService:IsServer() then 
-		return nil;
-	end;
+		return nil
+	end
 	
 	TurningToMouse = false
-	
-	local Character = characterClassObject.Character
-	local Root = characterClassObject.HumanoidRootPart
-	local Humanoid = characterClassObject.Humanoid
-	
-	local Player = Players:GetPlayerFromCharacter(Character) :: Player
-	local Mouse = Player:GetMouse() :: Mouse
-	
-	
-	--[[local IK = Utilities.Make("IKControl", {Type = Enum.IKControlType.LookAt, Weight = 0.3, Parent = Root, ChainRoot = Actor.Rig:FindFirstChild("Torso2", true),
-		EndEffector = Character:FindFirstChild("Head", true), Target = CamControlPart
-	})  :: IKControl
+	local root = metalSonic.HumanoidRootPart
+	local humanoid = metalSonic.Humanoid
 
-	IK.Enabled = true]]
 	
 	MetalSonicInit.RepairIndex = 0
 	MetalSonicInit.IsRepairing = false
-	
-	self.Connections.Sprint = RunService.RenderStepped:Connect(function()
-		if not SprintHandler.Sprinting then
-			BaseNetwork.Utilities.packets.VFX.send({
-				Origin = Character.VFX.Rocket;
-				EmitAmount = false;
-			})
-			return
-		end
-		BaseNetwork.Utilities.packets.VFX.send({
-			Origin = Character.VFX.Rocket;
-			EmitAmount = true;
-		})
-	end)
 	
 	self.Connections.Turning = RunService.RenderStepped:Connect(function()
 		if TurningToMouse then
-			Humanoid.AutoRotate = false
-			Root.CFrame = Root.CFrame:Lerp(CFrame.new(Root.Position, Vector3.new(Mouse.Hit.Position.X, Root.Position.Y, Mouse.Hit.Position.Z)), 0.25 / 2)
+			humanoid.AutoRotate = false
+			root.CFrame = root.CFrame:Lerp(CFrame.new(root.Position, Vector3.new(Mouse.Hit.Position.X, root.Position.Y, Mouse.Hit.Position.Z)), 0.25 / 2)
 		else
-			Humanoid.AutoRotate = true
+			humanoid.AutoRotate = true
 		end
 	end)
 
-	return self.Connections :: {RBXScriptConnection};
-end;
+	return self.Connections :: {RBXScriptConnection}
+end
 
-type ClientMetalSonicObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.MetalSonicAnimationTracks>
+type MetalSonic = Types.ClientCharacterObject<Data.MetalSonicAnimationTracks>
 
 return MetalSonicInit

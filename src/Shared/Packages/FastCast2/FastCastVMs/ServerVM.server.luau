@@ -1,3 +1,4 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 --[[
 	- Author : Mawin CK
 	- Date : 11/03/2025
@@ -9,7 +10,7 @@
 --local Rep = game:GetService("ReplicatedStorage")
 --local FastCast2Module = Rep:WaitForChild("FastCast2")
 
-local FastCast2Module: ModuleScript = script:WaitForChild("FastCast2").Value :: ModuleScript
+local FastCast2Module: ModuleScript = ReplicatedStorage.Shared.Packages.FastCast2
 
 
 local TypeDefinitions = require(FastCast2Module:WaitForChild("TypeDefinitions"))

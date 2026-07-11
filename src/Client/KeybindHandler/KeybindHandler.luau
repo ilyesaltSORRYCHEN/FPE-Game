@@ -37,26 +37,26 @@ local KeybindHandler = {
 KEYBIND_ADDED_SIGNAL:Connect(function(binds : {InputHandlerObject})]]
 
 function KeybindHandler.SetBinds(Context : string, GivenInput : InputHandlerObject) : AbilityButtonData
-	local Device = CurrentDevice:GetDevice()
+	local device = CurrentDevice:GetDevice()
 	
-	local PlayerKeybinds = SettingsHandler:Get("Keybinds")
-	local KeybindObject = KeybindService:Get(Context, GivenInput.Value)
+	local playerKeybinds = SettingsHandler:Get("Keybinds")
+	local keybindObject = KeybindService:Get(Context, GivenInput.Value)
 	
-	local FinalData = {
-		Name = KeybindObject.Name;
+	local finalData = {
+		Name = keybindObject.Name;
 		Index = GivenInput.Value;
 		InputObjects = {};
 	}
 	
-	if PlayerKeybinds and KeybindObject then
-		if KeybindObject then
-			for _, BindObject: InputBinding in KeybindObject:GetChildren() do
-				BindObject.PrimaryModifier = Enum.KeyCode[(PlayerKeybinds[BindObject.Name][Context][GivenInput.Index]).Name]
-				BindObject.KeyCode = Enum.KeyCode[(PlayerKeybinds[BindObject.Name][Context][GivenInput.Index]).Name]
-				table.insert(FinalData.InputObjects, BindObject)
+	if playerKeybinds and keybindObject then
+		if keybindObject then
+			for _, BindObject: InputBinding in keybindObject:GetChildren() do
+				BindObject.PrimaryModifier = Enum.KeyCode[(playerKeybinds[BindObject.Name][Context][GivenInput.Index]).Name]
+				BindObject.KeyCode = Enum.KeyCode[(playerKeybinds[BindObject.Name][Context][GivenInput.Index]).Name]
+				table.insert(finalData.InputObjects, BindObject)
 			end
 
-			local conn = KeybindObject.Pressed:Connect(function()
+			local conn = keybindObject.Pressed:Connect(function()
 				GivenInput.OnTriggered(GivenInput.Value)
 			end)
 
@@ -67,34 +67,34 @@ function KeybindHandler.SetBinds(Context : string, GivenInput : InputHandlerObje
 	end
 	
 	
-	local MouseButtonBinds: {[string]: string} = {
+	local mouseButtonBinds: {[string]: string} = {
 		["MouseLeftButton"] = "LMB";
 		["MouseRightButton"] = "RMB";
 		["MouseMiddleButton"] = "MMB";
 	}
 	
 
-	local function IsMouseButtonKeybind(KeyCode) : string
-		for Bind, BindName in MouseButtonBinds do
-			if KeyCode == Bind then
-				return BindName :: string
+	local function IsMouseButtonKeybind(keyCode) : string
+		for bind, bindName in mouseButtonBinds do
+			if keyCode == bind then
+				return bindName :: string
 			else
-				return KeyCode
+				return keyCode
 			end
 		end
 		return ""
 	end
 	
 	local function DeviceChanged()
-		local KeyCode = (Device == "Gamepad" and KeybindObject.Gamepad or KeybindObject.Keyboard).KeyCode.Name
-		FinalData.Keybind = IsMouseButtonKeybind(KeyCode)
+		local keyCode = (device == "Gamepad" and keybindObject.Gamepad or keybindObject.Keyboard).KeyCode.Name
+		finalData.Keybind = IsMouseButtonKeybind(keyCode)
 	end
 	
 	DeviceChanged()
 	KeybindService:Enable(GivenInput.Value)
-	FinalData.DeviceChanged = CurrentDevice.Changed:Connect(DeviceChanged)
+	finalData.DeviceChanged = CurrentDevice.Changed:Connect(DeviceChanged)
 	
-	return (FinalData :: any) :: AbilityButtonData
+	return (finalData :: any) :: AbilityButtonData
 end
 
 

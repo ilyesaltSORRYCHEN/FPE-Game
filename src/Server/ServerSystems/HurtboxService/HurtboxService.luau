@@ -14,12 +14,13 @@ local HurtboxTypes = require(ServerScriptService.Server.ServerSystems.HurtboxSer
 
 const MAX_LATENCY = 0.1
 const MAX_INTERP_DELAY = 0.1
+const VISUALIZE = false
 
 local HurtboxService = {}
 
 local HurtboxId = 0
 
-local MainHurtboxFolder = workspace:WaitForChild("HurtboxFolder")
+local MainHurtboxFolder = workspace:WaitForChild("HurtboxFolder") :: Folder
 
 local HurtboxIdToHurtboxObject: {[number]: HurtboxObject} = {}
 
@@ -88,14 +89,15 @@ function HurtboxService:Add(HurtboxData: HurtboxTypes.HurtboxData, isCreateHurtb
 
     -- Create the hurtbox part
     local hurtPart = Instance.new("Part")
-    hurtPart.Transparency = .5
+    hurtPart.Transparency = VISUALIZE and .5 or 1
     hurtPart.Color = Color3.new(1,0,0)
     hurtPart.Anchored = true
     hurtPart.Size = HurtboxData.Size
     hurtPart.Shape = HurtboxData.PartType
-    hurtPart.Name = `Hurtbox_{currentHurtboxId}`
+	hurtPart.Name = `Hurtbox_{currentHurtboxId}`
+	hurtPart:AddTag("CantTouch")
     hurtPart.CanCollide = false
-
+    
     local hurtPartCopies: {BasePart} = {}
 
     -- Place copies of this character's hurtbox part to every other character's hurtbox folder (except this one's character folder which we haven't created yet)
@@ -227,4 +229,7 @@ function HurtboxService.GetOverlapParamsFromId(hurtboxId: number): OverlapParams
     return params
 end
 
+function HurtboxService.GetMainHurtboxFolder(): Folder
+    return MainHurtboxFolder
+end
 return HurtboxService

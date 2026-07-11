@@ -6,7 +6,7 @@ local Shared 			= ReplicatedStorage.Shared
 
 local Types		  		= require(Shared.Types)
 local ServerTypes       = require(ServerScriptService.Server.Types)
-local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.Components.Types)
+--local StateMachineTypes = require(ReplicatedStorage.Shared.Packages.StateMachine.Components.Types)
 
 local States = {}
 

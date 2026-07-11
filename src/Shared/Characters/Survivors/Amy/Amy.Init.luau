@@ -20,9 +20,6 @@ local Amy = script.Parent
 
 local AnimationsTracks   = Amy.Animations
 local Dependencies = Amy.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
 local Types        = require(Shared.Types)
 local Data         = require(Dependencies["Amy.Data"])
 local Network      = require(Dependencies["Amy.Network"])
@@ -44,7 +41,7 @@ function AmyInit:UseAbility(characterClassObject : ClientAmyObject, abilityName 
 	end;
 
 	if AmyInit[abilityName] then 
-		AmyInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
+		AmyInit[abilityName](characterClassObject)
 	end;
 end;
 
@@ -60,7 +57,7 @@ function AmyInit:Init(characterClassObject : ClientAmyObject, animationTracks : 
 	return self.Connections :: {RBXScriptConnection};
 end;
 
-type ClientAmyObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.AmyAnimationTracks>
+type ClientAmyObject = Types.ClientCharacterObject<Data.AmyAnimationTracks>
 
 
 return AmyInit

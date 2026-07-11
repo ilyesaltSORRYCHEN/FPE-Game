@@ -2,13 +2,16 @@
 local Cursor = {}
 
 
-local Players    = game:GetService('Players')
-local RunService = game:GetService('RunService')
-local TweenService = game:GetService('TweenService')
+local Players   	   = game:GetService('Players')
+local RunService 	   = game:GetService('RunService')
+local TweenService	   = game:GetService('TweenService')
 local UserInputService = game:GetService('UserInputService')
 
+
+local SettingsHandler = require(script.Parent.SettingsHandler.SettingsHandler)
+
 Cursor.ShiftlockEnabled = false
-Cursor.ForcedShiftlock = false
+Cursor.ForcedShiftlock  = false
 
 local function UpdateShiftlock()
 	if Cursor.ShiftlockEnabled or Cursor.ForcedShiftlock then
@@ -20,28 +23,25 @@ end
 
 function Cursor:Init()
 	task.spawn(function()
-		local Player		 = Players.LocalPlayer :: Player
-		local PlayerGui		 = Player.PlayerGui
+		local player		 = Players.LocalPlayer :: Player
+		local playerGui		 = player.PlayerGui
+		playerGui:WaitForChild("MouseUI",7)
 		
-		repeat
-			task.wait()
-		until PlayerGui:FindFirstChild("MouseUI")
 		
-		local Crosshair		 = PlayerGui:WaitForChild("MouseUI"):WaitForChild("Crosshair") :: typeof(PlayerGui.MouseUI.Crosshair)			 
-		local Mouse			 = Player:GetMouse()
+		local crosshair		 = playerGui:WaitForChild("MouseUI"):WaitForChild("Crosshair") :: typeof(playerGui.MouseUI.Crosshair)			 
+		local mouse			 = player:GetMouse()
 		UserInputService.MouseIconEnabled = false
 
 
 		---Configurations
-		local SettingsHandler = require(script.Parent.SettingsHandler.SettingsHandler)
-		Crosshair.Shiftlock.Image = SettingsHandler:Get("Mouse_Icon").Value
+		crosshair.Shiftlock.Image = SettingsHandler:Get("Mouse_Icon").Value
 
 
 		SettingsHandler.OnSettingChanged:Connect(function(settingName : SettingsHandler.SettingName, newValue : string)
 			if settingName ~= "Mouse_Icon" then
 				return;
 			end;
-			Crosshair.Shiftlock.Image = newValue
+			crosshair.Shiftlock.Image = newValue
 		end)
 
 		UserInputService.InputBegan:Connect(function(Input)
@@ -56,15 +56,15 @@ function Cursor:Init()
 		local isTweening = false
 
 		RunService.RenderStepped:Connect(function()
-			Crosshair.Regular.Position = Crosshair.Regular.Position:Lerp(UDim2.new(0, Mouse.X, 0, Mouse.Y), 0.5)
-			Crosshair.Shiftlock.Position  = Crosshair.Shiftlock.Position:Lerp(UDim2.new(0, Mouse.X, 0, Mouse.Y), 0.5)
+			crosshair.Regular.Position = crosshair.Regular.Position:Lerp(UDim2.new(0, mouse.X, 0, mouse.Y), 0.5)
+			crosshair.Shiftlock.Position  = crosshair.Shiftlock.Position:Lerp(UDim2.new(0, mouse.X, 0, mouse.Y), 0.5)
 			if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter and not isTweening then
 				isTweening = true
-				Crosshair.Shiftlock.Visible = true
-				Crosshair.Regular.Visible = false
-				Crosshair.Shiftlock.ImageTransparency = 1
+				crosshair.Shiftlock.Visible = true
+				crosshair.Regular.Visible = false
+				crosshair.Shiftlock.ImageTransparency = 1
 				
-				TweenService:Create(Crosshair.Shiftlock, TweenInfo.new(1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				TweenService:Create(crosshair.Shiftlock, TweenInfo.new(1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 					["Rotation"] = -180;
 					["ImageTransparency"] = 0;
 				}):Play()
@@ -74,9 +74,9 @@ function Cursor:Init()
 			
 			if UserInputService.MouseBehavior == Enum.MouseBehavior.Default and isTweening  then
 				isTweening = false
-				Crosshair.Regular.Visible = true
+				crosshair.Regular.Visible = true
 				
-				TweenService:Create(Crosshair.Shiftlock, TweenInfo.new(1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				TweenService:Create(crosshair.Shiftlock, TweenInfo.new(1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 					["Rotation"] = 0;
 					["ImageTransparency"] = 1;
 				}):Play()

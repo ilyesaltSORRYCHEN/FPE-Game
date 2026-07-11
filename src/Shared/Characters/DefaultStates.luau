@@ -1,43 +1,43 @@
 --!strict
+--!optimize 2
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterPlayer = game:GetService("StarterPlayer")
-local Shared 			= ReplicatedStorage.Shared
-local UtilFolder = Shared.Utilities
-
-local Types		  		= require(Shared.Types)
-
-local Utilities = require(UtilFolder.Utilities)
-
+local Shared = ReplicatedStorage.Shared
+local Types = require(Shared.Types)
 local States = {}
 
-local function PreserveAnimations(GivenAnimator : Animator)
-	for _, Anim : AnimationTrack in GivenAnimator:GetPlayingAnimationTracks() do 
-		Anim:Stop()
+local function KillAnimations(animator: Animator)
+	for _, track: AnimationTrack in animator:GetPlayingAnimationTracks() do
+		track:Stop()
 	end
 end
 
 --Get the default states for survivor's Statemachine
-function States.GetStates(Statemachine : Types.StateMachine<"Idle" | "Ability">, Character : Model, Animations : {[any] : any}, actorMultipliers: Types.CharacterActorMultipliers)
-	local Humanoid  : Humanoid = Character:WaitForChild("Humanoid") :: Humanoid
-	local Animator : Animator = Humanoid:WaitForChild("Animator") 	:: Animator
+function States.GetStates(
+	stateMachine: Types.DefaultStateMachine,
+	character: Model,
+	animations: { [any]: any },
+	actorMultipliers: Types.CharacterActorMultipliers
+)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	local animator = humanoid:WaitForChild("Animator") :: Animator
 
-	local States = {
+	--- array indexes explicit for readability
+	local states = {
 		{
-			["Name"] = "Idle";
-			["Duration"] = 0;
-			
+			["Name"] = "Idle",
+			["Duration"] = 0,
+
 			["Started"] = function()
-				if Animations.Jump and Animations.Jump.IsPlaying then 
-					Animations.Jump:Stop();
-				end;
-				
-				
+				if animations.Jump and animations.Jump.IsPlaying then
+					animations.Jump:Stop()
+				end
+
 				actorMultipliers.Speed:RemoveMultiplier("State_AbilityStarted", true)
 
 				-- local Multipliers = Character:FindFirstChild("Multipliers") :: Folder
-				
-				-- if Multipliers then 
+
+				-- if Multipliers then
 				-- 	for _, MultiplierType in Multipliers:GetChildren() do
 				-- 		for _, AbilityMultiplier in MultiplierType:GetChildren() do
 				-- 			if AbilityMultiplier.Name:find("State") then
@@ -45,73 +45,84 @@ function States.GetStates(Statemachine : Types.StateMachine<"Idle" | "Ability">,
 				-- 			end
 				-- 		end
 				-- 	end
-				-- else 
+				-- else
 				-- 	print(`no multipliers found`)
 				-- end;
-			end;
-			
-			["Enter"] = function(Old_State : Types.State) : (boolean)
-				if Old_State.Name == "Idle" then
-					return false :: (boolean); 
-				end;
+			end,
 
-				return true :: (boolean);
-			end;
-		};
-		{
-			["Name"] 	 = "Ability";
-			["Duration"] = 0;
-			
-			["Started"] = function(Info : Types.UsingAbilityState)
-				if not Info.WalkSpeed then 
-					actorMultipliers.Speed:AddMultiplier("State_AbilityStarted", 0)
-					-- local NewMultiplier = Utilities:NewMultiplier(Character, "Speed", "State_AbilityStarted", 0)
-					-- task.delay(Info.AbilityDuration or 0, function()
-					-- 	NewMultiplier:Destroy()
-					-- end)
-				else
-					actorMultipliers.Speed:AddMultiplier("State_AbilityStarted", Info.WalkSpeed / Humanoid:GetAttribute("BaseSpeed") :: number)
-				end;
-			end;
-
-			["Enter"]   = function(Old_State : Types.State, Info : Types.UsingAbilityState) : (boolean)
-				if Old_State.Name == "UsingAbility" or Old_State.Name == "Stunned" or Old_State.Name == "Endlag" then
-					return false;
-				end;
-
-				if Info then
-					if Info.WalkSpeed then 
-						-- local NewMultiplier = Utilities:NewMultiplier(Character, "Speed", "State_AbilityEnter", Info.WalkSpeed / Humanoid:GetAttribute("BaseSpeed"))
-						-- task.delay(Info.AbilityDuration or 0, function()
-						-- 	NewMultiplier:Destroy()
-						-- end)
-						--actorMultipliers.Speed:AddMultiplier("State_AbilityStarted", 0)
-
-					end;
-					if Info.JumpPower then 
-						Humanoid.JumpPower = Info.JumpPower :: number
-					end;
-
-					if not Info.PreserveAnimations then
-						PreserveAnimations(Animator)
-					end
-				else
-					PreserveAnimations(Animator)
+			["Enter"] = function(oldState: Types.State): boolean
+				if oldState.Name == "Idle" then
+					return false :: boolean
 				end
-				
-				Statemachine.States.Ability.Duration = Info and Info.AbilityDuration or 0
+
+				return true :: boolean
+			end,
+		},
+		{
+			["Name"] = "Ability",
+			["Duration"] = 0,
+
+			["Started"] = function(stateData: Types.AbilityStateData)
+				if stateData.ModifyMovement == false then
+					return
+				end
+				if stateData.WalkSpeed and not stateData.IgnoreMultipliers then
+					actorMultipliers.Speed:AddMultiplier(
+						"State_AbilityStarted",
+						stateData.WalkSpeed / humanoid:GetAttribute("BaseSpeed") :: number
+					)
+				elseif stateData.WalkSpeed and stateData.IgnoreMultipliers then 
+					humanoid.WalkSpeed = stateData.WalkSpeed
+				elseif not stateData.WalkSpeed then
+					actorMultipliers.Speed:AddMultiplier("State_AbilityStarted", 0)	
+				end
+
+				if stateData.JumpPower then
+					humanoid.JumpPower = stateData.JumpPower :: number
+				end
+			end,
+
+			["Enter"] = function(oldState: Types.State, stateData: Types.AbilityStateData): boolean
+				if oldState.Name == "UsingAbility" or oldState.Name == "Stunned" or oldState.Name == "Endlag" then
+					return false
+				end
+
+				if not stateData.PreserveAnimations then
+					KillAnimations(animator)
+				end
+
+				stateMachine.States.Ability.Duration = stateData.AbilityDuration or 0
 
 				return true
-			end;
+			end,
 
 			["Completed"] = function()
-				Statemachine:Switch("Idle")
-			end;
-		};
-	}
-	
-	return States
+				stateMachine:Switch("Idle")
+			end,
+		},
+		{
+			["Name"] = "Stunned",
+			["Duration"] = 0,
+			["Enter"] = function(oldState : Types.State, stateData: Types.StunStateData)
+				stateMachine.States.Stunned.Duration = stateData.StunDuration
 
+				if stateData.ForceStun then
+					return true
+				end
+
+				return true
+			end,
+			["Started"] = function(stateData: Types.StunStateData)
+				humanoid.WalkSpeed = 0
+				humanoid.JumpPower = 0
+			end,
+			["Completed"] = function()
+				stateMachine:Switch("Idle")
+			end,
+		},
+	}
+
+	return states
 end
 
 return States

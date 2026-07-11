@@ -16,7 +16,11 @@ local s, CrimsonXPackets = pcall(function()
 					
 					["AbilityPacket_PlaceBeacon"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.cframe);
 					
-					["AbilityPacket_Teleport"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.uint16);
+					["AbilityPacket_Teleport"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.uint32);
+
+					["AbilityPacket_Seek"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.string);
+
+					["AbilityPacket_FriskyPlay"] = AbilityPacketsUtility.CreateAbilityPacket(Bytenet.nothing),
 
 					["PlaceBeacon"] = Bytenet.definePacket({
 						value = Bytenet.struct({

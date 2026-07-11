@@ -20,15 +20,11 @@ local Shadow = script.Parent
 
 local AnimationsTracks   = Shadow.Animations
 local Dependencies = Shadow.Dependencies
-local CharacterEcs = Shared.Characters.CharactersEcs
-local EcsSystems   = require(CharacterEcs.Systems.EcsSystems)
-local Components   = require(CharacterEcs.Components.Components)
 local Types        = require(Shared.Types)
 local Data         = require(Dependencies["Shadow.Data"])
 local Network      = require(Dependencies["Shadow.Network"])
 const CONFIG	   = require(Dependencies["Shadow.Config"])
 
-local jecs              = require(Shared.Packages.Jecs.jecs)
 local SoundUtilities	= require(Shared.Utilities.SoundUtilities)
 local Utilities	        = require(Shared.Utilities.Utilities)
 
@@ -38,19 +34,19 @@ local ShadowInit = {
 };
 
 
-function ShadowInit:UseAbility(characterClassObject : ClientShadowObject, abilityName : Data.ShadowAbilities)
+function ShadowInit:UseAbility(characterClassObject : ClientShadow, abilityName : Data.ShadowAbilities)
 	local statemachine = characterClassObject.StateMachine 
 	if statemachine:IsState("Ability") then
 		return;
 	end;
 
 	if ShadowInit[abilityName] then 
-		ShadowInit[abilityName](characterClassObject, Data:GetWorld(), Data:GetEntity())
+		ShadowInit[abilityName](characterClassObject)
 	end;
 end;
 
 
-function ShadowInit:Init(characterClassObject : ClientShadowObject, animationTracks : Data.ShadowAnimationTracks) : ({RBXScriptConnection})?
+function ShadowInit:Init(characterClassObject : ClientShadow, animationTracks : Data.ShadowAnimationTracks) : ({RBXScriptConnection})?
 	if RunService:IsServer() then 
 		return nil;
 	end;
@@ -61,7 +57,7 @@ function ShadowInit:Init(characterClassObject : ClientShadowObject, animationTra
 	return self.Connections :: {RBXScriptConnection};
 end;
 
-type ClientShadowObject = Types.ClientCharacterObject<Types.DefaultExeStates, Types.UsingAbilityState, Data.ShadowAnimationTracks>
+type ClientShadow = Types.ClientCharacterObject<Types.DefaultStates, Types.AbilityStateData, Data.ShadowAnimationTracks>
 
 
 return ShadowInit

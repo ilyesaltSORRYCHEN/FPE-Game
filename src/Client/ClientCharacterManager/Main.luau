@@ -26,41 +26,40 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared 			= ReplicatedStorage.Shared
 local Packages			= Shared.Packages
-local MotionHandlers	= Shared.ClientSystems.MotionHandlers
 
 
 local Manager = script.Parent
 local Client = Manager.Parent
 local Dependencies = Manager.Dependencies
+local BaseMovement = Dependencies.BaseMovement
 
 local UserInterface	= Client.UserInterface
 
 
 local BaseNetwork = require(ReplicatedStorage.Shared.BaseNetwork)
+local Chrono = require(ReplicatedStorage.Shared.Packages.Chrono)
 local Holder = require(ReplicatedStorage.Shared.Packages.Chrono.Shared.Holder)
-local Janitor = require(ReplicatedStorage.Shared.Packages.Janitor)
 local MultiplierService = require(ReplicatedStorage.Shared.Services.MultiplierService.MultiplierService)
 
 local InGameUI = require(UserInterface.InGame.Init)
 local Settings = require(UserInterface.Settings.Init)
 
+local Types		     = require(Shared.Types)
 
-local Types		     = require("../ClientCharacterManager/ClientCharacterTypes")
-local CharacterData  = require(Dependencies.CharacterData) :: {[Types.CharacterType] : {[Types.CharacterName] : any}}
-local RollModule = require(Dependencies.RollModule)
-
+local RollModule = require(BaseMovement.RollModule)
+local MovementHandler = require(BaseMovement.BaseMovement)
 
 local JanitorModule  = require(Packages.Janitor) 
 local Statemachine   = require(Packages.StateMachine.StateMachine)
 
-local SharedTypes	 = require(Shared.Types)
 local Utilities 	 = require(Shared.Utilities.Utilities)
 local SoundUtilities = require(Shared.Utilities.SoundUtilities)
 
-local BetterAnimate  = require(MotionHandlers.BetterAnimate.BetterAnimate)
-local MovementHandler = require(MotionHandlers.BaseMovement.BaseMovement)
-local KeybindHandler  = require(script.Parent.Parent.KeybindHandler.KeybindHandler)
+local BetterAnimate  = require(Dependencies.BetterAnimate.BetterAnimate)
+local ClientCharacterUtils = require(Dependencies.ClientCharacterUtils)
+local CharacterData  = require(Dependencies.CharacterData) :: {[Types.CharacterType] : {[Types.CharacterName] : any}}
 
+local KeybindHandler  = require(script.Parent.Parent.KeybindHandler.KeybindHandler)
 ---Misc configurations
 const INITIAL_STATE  = `Idle`
 const INITIAL_KEYBIND_CONTEXT = `Abilities`
@@ -91,8 +90,8 @@ function MainClass.SetupCharConnections()
 	};
 end;
 
-
-
+MainClass.MainCharacter = nil :: Types.ClientCharacterObject<any,any,any>? ---bread: wtf is the point of this
+MainClass.IsDestroyed = false
 --[[
 	Effectively acts as old actor system's create() function.
 	@within MainCharacterClass
@@ -100,39 +99,44 @@ end;
 	@param NextActor ActorInfo - The next actor(character) to switch to.
 ]]
 function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
+	if MainClass.MainCharacter then
+		warn(`{Player.Name} is already on a character.`)
+		return;
+	end;
 	
-	local CharacterName : Types.CharacterName   = NextActor.Name
-	local Janitor 		: JanitorModule.Janitor = Janitor.new()
+	local characterName  = NextActor.Name
+	local janitor 		 = JanitorModule.new()
 
-	local CharacterObject = {}
+	local sfClientCharacter = {} :: Types.ClientCharacterObject<any, Types.DefaultStates, Types.DefaultStateData>
+	MainClass.MainCharacter = sfClientCharacter
 
-	CharacterObject.Camera = workspace.CurrentCamera
-	CharacterObject._janitor = Janitor
+	sfClientCharacter.Initializing = true
 
 	---Referencing character instances
 
-	local Character : Model		 	 = Player.Character :: Model
+	local character   = Player.Character :: Model
 	---lets set it before we yield the
 	---current thread, so it can still safely be accessed from anywhere.
-	CharacterObject.Character = Character :: Model
+	sfClientCharacter.Character = character :: Model
 	
-	local Humanoid : Humanoid 	 = Character:WaitForChild("Humanoid", 3) 		:: Humanoid 
-	local Animator : Animator	 = Humanoid:WaitForChild("Animator", 3) 	:: Animator
-	local Root	   : BasePart	 = Character:WaitForChild("HumanoidRootPart", 3) :: BasePart
-	local Cam					 = workspace.CurrentCamera :: Camera
+	local humanoid = character:WaitForChild("Humanoid", 3) 		:: Humanoid 
+	local animator = humanoid:WaitForChild("Animator", 3) 	:: Animator
+	local rootPart = character:WaitForChild("HumanoidRootPart", 3) :: BasePart
+	local camera   = workspace.CurrentCamera :: Camera
 
 	---Folders/instances
-	local ActorTypeFolder : Folder = Shared.Characters:FindFirstChild(`{NextActor.Type}s`) :: Folder
-	local ActorFolder : Folder = ActorTypeFolder:FindFirstChild(NextActor.Name) :: Folder
-	local Animations  : Folder = ActorFolder:FindFirstChild("Animations") :: Folder
-	local Sounds	  : Folder = ActorFolder:FindFirstChild("Sounds") 	  :: Folder
+	local actorTypeFolder = Shared.Characters:FindFirstChild(`{NextActor.Type}s`) :: Folder
+	local ActorFolder 	  = actorTypeFolder:FindFirstChild(NextActor.Name) :: Folder
+	local Animations      = ActorFolder:FindFirstChild("Animations")  :: Folder
+	local Sounds	      = ActorFolder:FindFirstChild("Sounds") 	  :: Folder
 	
-	local ActorDependencies : Folder = ActorFolder:FindFirstChild("Dependencies") :: Folder
+	local actorDependencies = ActorFolder:FindFirstChild("Dependencies") :: Folder
 	
-	local ActorConfig = require(ActorDependencies:FindFirstChild(`{CharacterName}.Config`)) :: Types.CharacterConfig
+	local actorConfig = require(actorDependencies:FindFirstChild(`{characterName}.Config`) :: ModuleScript) :: Types.CharacterConfig
 
-	Character.Archivable = true
-	Character.PrimaryPart = Root
+	
+	character.Archivable = true
+	character.PrimaryPart = rootPart
 	
 	---Creating objects & loading animations/modules
 	local ChronoPlayerEntity   = Holder.GetEntityFromPlayer(Player)
@@ -140,155 +144,145 @@ function MainClass.new(Player : Player, NextActor : Types.ActorInfo)
 		ChronoPlayerEntity = Holder.GetEntityFromPlayer(Player)
 		task.wait()
 	end
-	local ActorInit			   = CharacterData[NextActor.Type][CharacterName] :: {[any] : any, GetStates : () -> any}
-	local Tracks			   = BetterAnimate.LoadAnimations(Animator, Animations)
-	local MovementTracks	   = Tracks.Movement 
-	local Statemachine = Statemachine.new()
-	--local ActorMultipliers = Multipliers.Start(Character:FindFirstChild("Multipliers") :: Folder) :: RBXScriptConnection
+
+	local actor			   = CharacterData[NextActor.Type][characterName] :: {[any] : any, GetStates : () -> any}
+	local tracks		   = BetterAnimate.LoadAnimations(animator, Animations)
+	local movementTracks   = tracks.Movement 
+	local movementSounds   = Sounds:FindFirstChild("Movement") :: Folder
+	local footsteps		   = movementSounds:FindFirstChild("Footsteps") 		   or movementSounds:FindFirstChild("Step") :: Folder
+	local runFootsteps	   = footsteps:FindFirstChild("RunFootsteps") :: Folder 	   or footsteps :: Folder
+	local walkFootsteps	   = movementSounds:FindFirstChild("Walkfootsteps") :: Folder or footsteps :: Folder
+	
+	local statemachine = Statemachine.new() :: Types.DefaultStateMachine
 
 	local actorMultipliers = {      -- by memes
-		Speed = MultiplierService.new(Humanoid:GetAttribute("BaseSpeed") :: number? or StarterPlayer.CharacterWalkSpeed, function(newValue: number)
-			Humanoid.WalkSpeed = newValue
+		Speed = MultiplierService.new(humanoid:GetAttribute("BaseSpeed") :: number? or StarterPlayer.CharacterWalkSpeed, function(newValue: number)
+			humanoid.WalkSpeed = newValue
 		end),
 
-		FieldOfView = MultiplierService.new(Cam:GetAttribute("BaseFOV") :: number? or 70, function(newValue: number)
-			Cam.FieldOfView = newValue
+		FieldOfView = MultiplierService.new(camera:GetAttribute("BaseFOV") :: number? or 70, function(newValue: number)
+			camera.FieldOfView = newValue
 		end)
 	}
 
-	CharacterObject.ActorMultipliers = actorMultipliers
+	sfClientCharacter.ActorMultipliers = actorMultipliers
 
 	---Passing states to the machine
-	if ActorInit.GetStates then 
-		Statemachine:CreateStates(ActorInit.GetStates(), INITIAL_STATE)
+	if actor.GetStates then 
+		statemachine:CreateStates(actor.GetStates(), INITIAL_STATE)
 	else 
-		Statemachine:CreateStates(DEFAULT_STATES.GetStates(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character :: Model, MovementTracks :: {[any] : any}, actorMultipliers) :: any, INITIAL_STATE)
+		statemachine:CreateStates(DEFAULT_STATES.GetStates(statemachine, character :: Model, movementTracks :: {[any] : any}, actorMultipliers) :: any, INITIAL_STATE)
 	end;
 	
 	
-	Janitor:Add(RunService.RenderStepped:Connect(function()
-		Statemachine:Update() 
+	janitor:Add(RunService.RenderStepped:Connect(function()
+		statemachine:Update() 
 	end))
 	
 	---inputs for abilities.
-	local InputTrackObjects : {KeybindHandler.InputHandlerObject<>} = {}
+	local abilityInputs : {KeybindHandler.InputHandlerObject<>} = {}
 	
-	for i, AbilityName : string in ActorInit:GetAbilities() do 
-		--if ActorInit[AbilityName] then
-			table.insert(InputTrackObjects, KeybindHandler.SetBinds(INITIAL_KEYBIND_CONTEXT, {
-				Index = i + 1;
-				Value = AbilityName;
-				OnTriggered = function()
-					ActorInit:UseAbility(CharacterObject, AbilityName)
-				end;
-			}) :: KeybindHandler.InputHandlerObject<>)
-		--end
+	for bindIndex, abilityName : string in actor:GetAbilities() do 
+		table.insert(abilityInputs, KeybindHandler.SetBinds(INITIAL_KEYBIND_CONTEXT, {
+			Index = bindIndex + 1;
+			Value = abilityName;
+			OnTriggered = function()
+				actor:UseAbility(sfClientCharacter, abilityName)
+			end;
+		}) :: KeybindHandler.InputHandlerObject<>)
 	end;
 	
-
-	InGameUI.Update(true, InputTrackObjects)
+	
+	InGameUI.Update(true, abilityInputs)
 	Settings.EnableButton(true)
 
 	---Setting table references
-	CharacterObject.StateMachine = Statemachine :: SharedTypes.StateMachine<string>
-	CharacterObject.Humanoid 	= Humanoid
-	CharacterObject.HumanoidRootPart = Root
-	CharacterObject.Camera			= Cam 
-	CharacterObject.AnimationTracks	= Tracks :: BetterAnimate.AnimationTracks<>
-	CharacterObject.ChronoPlayerEntity = ChronoPlayerEntity
-	CharacterObject.ActorInit = ActorInit
+	sfClientCharacter.StateMachine = statemachine
+	sfClientCharacter.Humanoid 	= humanoid
+	sfClientCharacter.HumanoidRootPart = rootPart
+	sfClientCharacter.Camera			= camera 
+	sfClientCharacter.AnimationTracks	= tracks :: BetterAnimate.AnimationTracks<>
+	sfClientCharacter.ChronoPlayerEntity = ChronoPlayerEntity :: Chrono.Entity
+	sfClientCharacter.Abilities = actor
+	sfClientCharacter.IsSprinting = MainClass.IsSprinting
+	sfClientCharacter._janitor = janitor
 
-	Cam.CameraSubject = Humanoid
+	camera.CameraSubject = humanoid
 	
-	local RollActor = RollModule.Setup(CharacterObject :: SharedTypes.ClientCharacterObject<any,any,any>, NextActor.Type) :: RBXScriptConnection
+	local rollActor = RollModule.Setup(sfClientCharacter :: Types.ClientCharacterObject<any,any,any>, NextActor.Type) :: RBXScriptConnection
 	
-	---Now lets initialize the animations
-	local BetterAnimate = BetterAnimate.new(Character, MovementTracks :: any)
-	CharacterObject.Animate = BetterAnimate
-	
-	
-	local ActorConnections = ActorInit:Init(CharacterObject, Tracks) :: {RBXScriptConnection}
-	Tracks.Movement.Idle.Priority = Enum.AnimationPriority.Idle
-	Tracks.Movement.Idle.Looped = true
-	
-	Tracks.Movement.Walk.Priority = Enum.AnimationPriority.Movement
-	Tracks.Movement.Walk.Looped = true
+	---referenced in the table so animations can be scaled inside of abilities
+	local betterAnimate = BetterAnimate.new(character, movementTracks :: any)
+	sfClientCharacter.Animate = betterAnimate
 	
 	
-	local MovementSounds = Sounds:FindFirstChild("Movement") :: any
-	local Footsteps = MovementSounds:FindFirstChild("Footsteps") or MovementSounds:FindFirstChild("Step") :: Folder
+	local actorConnections = actor:Init(sfClientCharacter, tracks)
+	tracks.Movement.Idle.Priority = Enum.AnimationPriority.Idle
+	tracks.Movement.Idle.Looped = true
 	
-	MovementHandler.SprintHandler(Statemachine :: SharedTypes.StateMachine<"Idle" | "Ability">, Character, 
-		{
-			Run = MovementTracks.Run :: AnimationTrack
-		}, 
-		MovementSounds:FindFirstChild("RunFootsteps") or Footsteps, 
-		{
-			Stats = {
-				Speed = ActorConfig.WALK_SPEED or Humanoid.WalkSpeed;
-				SprintSpeed = ActorConfig.RUN_SPEED or 50;
-				AnimationSpeed = type(ActorConfig.ANIMATION_SPEED) == "table" and ActorConfig.ANIMATION_SPEED.RUN or type(ActorConfig.ANIMATION_SPEED) == "number" and ActorConfig.ANIMATION_SPEED or 1;
-			}
-		}, 
-		actorMultipliers)
+	tracks.Movement.Walk.Priority = Enum.AnimationPriority.Movement
+	tracks.Movement.Walk.Looped = true
 	
-	for _, StepMarker in {"Step", "step"} do
-		Tracks.Movement.Walk:GetMarkerReachedSignal(StepMarker):Connect(function()
-			if Humanoid.FloorMaterial ~= Enum.Material.Air and not MovementTracks.Run.IsPlaying and not Statemachine:IsState("Ability") then
-				SoundUtilities.PlaySound(Root, MovementSounds:FindFirstChild("WalkFootsteps") or Footsteps, true)
-			end;
-		end)
-	end
 	
-	Humanoid.StateChanged:Connect(function()
-		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics, false)
-		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-		Humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-	end)
+	const RUN_ANIM_SPEED	= actorConfig.ANIMATION_SPEED and actorConfig.ANIMATION_SPEED.RUN or 1
+	const RUN_HANDLER_STATS = table.freeze({
+		WalkSpeed = actorConfig.WALK_SPEED or humanoid.WalkSpeed;
+		RunSpeed  = actorConfig.RUN_SPEED or 50;
+		AnimationSpeed = RUN_ANIM_SPEED :: number 
+	})
 	
-	Humanoid.Jumping:Connect(function()
-		SoundUtilities.PlaySound(Root, MovementSounds.Jump, true)
-		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
-		
-		task.delay(1.5, function()
-			Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-		end)
-	end)
+	MovementHandler.RunHandler(statemachine, character, movementTracks.Run, runFootsteps, RUN_HANDLER_STATS, actorMultipliers)
+	ClientCharacterUtils.SetStepSignals(movementTracks, humanoid, statemachine, rootPart, walkFootsteps)
+	ClientCharacterUtils.SetMovementTrackPriorities(movementTracks)
+	ClientCharacterUtils.SetUpHumanoidConnections(humanoid, rootPart, movementSounds)
 	
-	local _characterEvents = Janitor:Add(MainClass.SetupCharConnections())
+	
+	local _characterEvents = janitor:Add(MainClass.SetupCharConnections())
 	
 	Player.CharacterRemoving:Once(function()
-		table.clear(InputTrackObjects)
+		table.clear(abilityInputs)
 		Settings.EnableButton(false)
 		MainClass.Destroy()
-		Utilities.DisconnectConnections(ActorConnections)
-		if RollActor then
-			RollActor:Disconnect()
-		end
+		Utilities.DisconnectConnections(actorConnections)
+		janitor:Cleanup()
+		janitor:Destroy()
+		if rollActor then
+			rollActor:Disconnect()
+		end;
 	end)
-
-	MainClass.MainCharacter = CharacterObject
+	
+	sfClientCharacter.Initializing = false
 end;
 
+
+
+function MainClass:IsSprinting() : (boolean)
+	return MovementHandler.Sprinting
+end;
 
 --[[
 	Destroys connections and whatnot of the current actor.
 	@within MainCharacterClass
 	@param self MainCharacterClass
 ]]
-function MainClass.Destroy()
-	local MainCharacter = MainClass.MainCharacter
-	if not MainCharacter then return end
-	MainCharacter._janitor:Cleanup()
+function MainClass:Destroy()
+	local mainCharacter = MainClass.MainCharacter
+	if not mainCharacter then
+		return;
+	end;
+	if mainCharacter.Initializing then
+		warn("Player cannot be destroyed as they're still being initialized (don't call destroy immediately after new)")
+		return;
+	end;
+	
+	MainClass.MainCharacter = nil
 	KeybindHandler.Clear(INITIAL_KEYBIND_CONTEXT)
 	InGameUI.Update(false)
-	MainCharacter = nil
-	return
 end;
 
-function MainClass.GetCharacterObject(): SharedTypes.ClientCharacterObject<any,any,any>
-	return MainClass.MainCharacter :: SharedTypes.ClientCharacterObject<any,any,any>
-end
+function MainClass:GetCharacter(): Types.ClientCharacterObject<any,any,any>
+	return MainClass.MainCharacter :: Types.ClientCharacterObject<any,any,any>
+end;
 
 export type MainCharacterClass = typeof(MainClass)
 

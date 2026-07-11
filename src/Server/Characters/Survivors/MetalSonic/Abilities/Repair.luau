@@ -11,8 +11,10 @@ local MetalSonicFolder = Shared.Characters.Survivors.MetalSonic
 local UtilFolder = Shared.Utilities
 const Services = Shared.Services
 
+local GeneralFX = require(UtilFolder.GeneralFx)
 local Utilities = require(UtilFolder.Utilities)
 local SoundUtilities = require(UtilFolder.SoundUtilities)
+local AbilityUtils = require(UtilFolder.AbilityUtilities)
 
 local Sounds = MetalSonicFolder.Sounds
 local Dependencies = MetalSonicFolder.Dependencies
@@ -21,18 +23,13 @@ local Network = require(Dependencies["MetalSonic.Network"])
 
 local RepairSounds = Sounds.Moveset.Repair
 
-Network.packets.Repair.listen(function(AddedHealth, Player)
-	local Character = Player.Character
+Network.packets.Repair.listen(function(addedHealth, Player)
+	local character = Player.Character
 	
-	if not Character then
+	if not character then
 		return
-	end
-	
-	local RootPart = Character:FindFirstChild("HumanoidRootPart") :: BasePart
-	local Humanoid = Character:FindFirstChildOfClass("Humanoid") :: Humanoid
-	
-	SoundUtilities.PlaySound(RootPart, RepairSounds.Heal, true)
-	Humanoid.Health += AddedHealth
+	end	
+	AbilityUtils.Heal(character, addedHealth, RepairSounds.Heal)
 end)
 
-return 0
+return nil

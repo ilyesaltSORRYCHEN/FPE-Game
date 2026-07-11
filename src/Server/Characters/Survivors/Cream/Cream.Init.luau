@@ -30,12 +30,17 @@ Cream.Data = {
 
 local cheesyCheese = CreamModels.Cheese:FindFirstChildOfClass("Model") :: Model
 
+function Cream.GetAbilityModules(): {ModuleScript}
+	return script.Parent.Abilities:GetChildren() :: {ModuleScript}
+end
+
 function Cream.InitActor(CharacterWorld: jecs.World): jecs.Entity<any>
 	local entity = CharacterWorld:entity()
 
 	CharacterWorld:set(entity, ServerComponents.Pet, {
 		PetModel = cheesyCheese,
-		CFrameOffset = CFrame.new(-2, 2, 2),
+		PetState = "Idle" :: "Idle",
+		IdleCFrameOffset = CFrame.new(-2, 2, 2),
 		Speed = 100,
 		BobbingSpeed = .04,
 		BobbingRange = .5

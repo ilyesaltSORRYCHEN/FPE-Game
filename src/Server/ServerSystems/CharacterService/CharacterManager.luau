@@ -3,10 +3,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CharacterSystemsManager = require(ServerScriptService.Server.ServerSystems.CharacterService.Dependencies.Ecs.CharacterSystemsManager)
+local HurtboxService = require(ServerScriptService.Server.ServerSystems.HurtboxService.HurtboxService)
 local jecs = require(ReplicatedStorage.Shared.Packages.Jecs.jecs)
 local ServerTypes = require(ServerScriptService.Server.Types)
 
-const CHARACTER_WORLD = jecs.world()
+local CHARACTER_WORLD = CharacterSystemsManager.CharacterWorld
 
 local activeCharacterInstances = {} :: {[number]: ServerTypes.RuntimeCharacterObject}
 
@@ -16,7 +17,7 @@ local CharacterManager = {
 
 --[[
 	Returns the character ecs world
-	@return jecs.Worl	
+	@return jecs.World
 ]]
 function CharacterManager.GetWorld(): jecs.World
 	return CHARACTER_WORLD
@@ -41,6 +42,12 @@ function CharacterManager.GetCharacterFromCharacterModel(CharacterModel: Model) 
 	if not plr then return nil end
 	return activeCharacterInstances[plr.UserId] :: (ServerTypes.RuntimeCharacterObject?);
 end;
+
+function CharacterManager.GetCharacterFromHurtPart(hurtPart: BasePart): (ServerTypes.RuntimeCharacterObject?)
+	local model = HurtboxService.GetModelFromHurtbox(hurtPart)
+	if not model then return nil end
+	return CharacterManager.GetCharacterFromCharacterModel(model)
+end
 
 function CharacterManager:Init()
 	RunService.Heartbeat:Connect(function(dt: number)

@@ -66,6 +66,23 @@ function Utilities.Tween(_Instance: any, TI: TweenInfo, Properties: { [string]: 
 	return Tween :: Tween
 end
 
+--[[
+	Sets all the properties of instances inside a model 
+	to the value, if that property exists.
+	You can specify which ClassName to look for
+]]
+function Utilities.SetModelProperties<T>(character : Model, property : keyof<Part>, value : T, className : "Part" | string?)
+	for _, Part in character:GetDescendants() do
+		if className and not Part:IsA(className) then 
+			continue;
+		end;
+		if Part[property] then
+			Part[property] = value
+		end;
+	end;
+end;
+
+
 local ParamCache = {}
 
 function Utilities.GetOverlapParams(Char: Model): OverlapParams
@@ -244,6 +261,38 @@ function Utilities.RandomFromDictionairy<K>(Dict: { [K]: any }): any
 		end
 	end
 end
+
+function Utilities.VisualizeRay(origin: Vector3, direction: Vector3, duration: number?, thickness: number?)
+	local mag = direction.Magnitude
+
+	local part = Instance.new("Part")
+	part.Massless = true
+	part.Size = Vector3.new(thickness or .3, thickness or .3, mag)
+	part.CFrame = CFrame.lookAt(origin, origin + direction) * CFrame.new(0, 0, -mag/2)
+	part.Transparency = .5
+	part.Color = Color3.new(1, 0, 0)
+	part.CanCollide = false
+	part.Anchored = true
+	part.Parent = workspace
+
+	task.delay(duration or 2, function()
+		part:Destroy()
+	end)
+end
+
+function Utilities.CreateInvisPart(): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.Size = Vector3.new(4, 4, 4)
+	part.Transparency = 1
+	part.Color = Color3.new(1, 0, 0)
+	part.CanTouch = false
+
+	return part
+end
+
 
 function Utilities:Flash(SelectedCharacter: Model, Data: any?)
 	local ExistingHighlight = SelectedCharacter:FindFirstChild("Flash") :: Highlight

@@ -4,20 +4,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local MultiplierTypes = require(ReplicatedStorage.Shared.Services.MultiplierService.Dependencies.MultiplierTypes)
-local MathUtilities = require(ReplicatedStorage.Shared.Utilities.MathUtilities)
 
 const IS_CLIENT = RunService:IsClient()
 
 local Multiplier = {}
 Multiplier.__index = Multiplier
 
-function Multiplier.new(defaultValue: number, updateCallback: (newValue: number) -> ()): MultiplierTypes.Multiplier
+function Multiplier.new(defaultValue: number, updateCallback: (newValue: number) -> ()?): MultiplierTypes.Multiplier
     local self = {
         _defaultValue = defaultValue,
         _newValue = defaultValue,
         _multipliers = {},
         _multiplierTweenConns = {},
-        _updateCallback = updateCallback
+        _updateCallback = updateCallback or function() end
     }
 
     return setmetatable(self, Multiplier) :: MultiplierTypes.Multiplier
@@ -47,7 +46,7 @@ function Multiplier.AddMultiplier(self: MultiplierTypes.Multiplier, name: string
     self._updateCallback(newValue)
 
     if duration then
-        task.delay(duration, Multiplier.RemoveMultiplier, self, name, false)
+        task.delay(duration, Multiplier.RemoveMultiplier, self, name, true)
     end
 end
 
@@ -109,13 +108,22 @@ function Multiplier.ClearMultipliers(self: MultiplierTypes.Multiplier)
     self._updateCallback(self._defaultValue)
 end
 
+function Multiplier.GetValue(self: MultiplierTypes.Multiplier, isRecalculate: boolean?): number
+    if isRecalculate then
+        _recalculateValue(self)
+    end
+
+    return self._newValue
+end
+
 @native
 function Multiplier.TweenMultiplier(self: MultiplierTypes.Multiplier, name: string, target: number, time: number, easingStyle: Enum.EasingStyle?, easingDirection: Enum.EasingDirection?, overridePreviousTween: boolean?, forceRecalculate: boolean?)
-    if not self._multipliers[name] then
+    local multiplier = self._multipliers[name]
+    if not multiplier then
         warn(`Tried to tween multiplier {name} that doesn't exist`)
         return
     end
-    local startingValue = self._multipliers[name]
+    local startingValue = multiplier
     if startingValue == target then
         return
     end
@@ -146,7 +154,7 @@ function Multiplier.TweenMultiplier(self: MultiplierTypes.Multiplier, name: stri
         end
         currentTime += dt
         local alpha = TweenService:GetValue(currentTime/totalTime, easingStyle or Enum.EasingStyle.Linear, easingDirection or Enum.EasingDirection.In)
-        local newVal = MathUtilities.lerp(startingValue, target, alpha)
+        local newVal = math.lerp(startingValue, target, alpha)
         Multiplier.ModifyMultiplier(self, name, newVal)
 
         if alpha == 1 then
