@@ -90,10 +90,10 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 	local CheeseReturnConnection : RBXScriptConnection?
 
 	local petComponent = CharacterWorld:get(actor, ServerComponents.Pet) :: ServerComponents.Pet
-	if petComponent.PetState == "Dead" then print("Cheese is Dead") return end
 
 	local function abilityStart(data: { Heal: boolean, NewCheesePosition: Vector3?, TargetInstance: BasePart}, ctx: ServerTypes.AbilityContext)
 		petComponent = CharacterWorld:get(actor, ServerComponents.Pet) :: ServerComponents.Pet
+		if petComponent.PetState == "Dead" then print("Cheese is Dead") return end
 		local isAbilityUsed = false
 		local Character = characterObject.Character :: Model
 		if not Character then return end
@@ -110,7 +110,7 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 				CheeseReturnConnection = RunService.Heartbeat:Connect(function(dt)
 					elapsedSinceInteraction[player.UserId] += dt
 
-					if elapsedSinceInteraction[player.UserId] >= CONFIG.CheeseReturnCD then
+					if elapsedSinceInteraction[player.UserId] >= CONFIG.CHEESE_RETURN_CD then
 						-- TODO: Memes how do i reset cheese to normal ? like this ? - From sans
 						petComponent.PetState = "Idle"
 						CharacterWorld:set(actor, ServerComponents.Pet, petComponent);
@@ -123,7 +123,6 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 			end
 
 			elapsedSinceInteraction[player.UserId] = 0
-			print(elapsedSinceInteraction[player.UserId])
 			petComponent.PetState = "Free"
 			petComponent.MoveTo = CFrame.new(data.NewCheesePosition + Vector3.new(-2, 2, 2))
 			CharacterWorld:set(actor, ServerComponents.Pet, petComponent) -- re-set it to update OnChanged e
@@ -131,10 +130,10 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 
 		-- Start the Heal sequence of cheese
 		if data.Heal and data.TargetInstance and AbilityUtils.CheckIfInstanceHasHumanoid(data.TargetInstance) then
-			local CheesePosition : Vector3
 			petComponent = CharacterWorld:get(actor, ServerComponents.Pet) :: ServerComponents.Pet
-			print("[Cream] Used ability Command + M2. Heal started")
+			if petComponent.PetState == "Dead" then print("Cheese is Dead") return end
 
+			local CheesePosition : Vector3
 			local Character = characterObject.Character :: Model
 			if not Character then return end
 			local Root = Character:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -164,6 +163,7 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 			if not CheeseRoot then warn("[Server] Couldn't find Root for Cream Command heal"); return end
 			CheesePosition = if petComponent.PetState == "Free" and petComponent.MoveTo then petComponent.MoveTo.Position else Root.Position
 			CreateVFXCommandHeal(CheeseRoot, TargetRoot, player)
+			Network.packets.RemoveCommandHealCharge.sendTo(nil, player)
 			for _ = 1, 10 do
 				elapsedSinceInteraction[player.UserId] = 0
 
@@ -191,6 +191,30 @@ function CommandHeal.InitAbility(characterObject: ServerTypes.RuntimeCharacterOb
 	end
 
 	AbilityPacketsHandlerServer.CreateAbilityListener(characterObject, Network.packets.AbilityPacket_Command, AbilityConfig)(abilityStart, abilityStop)
+
+	-- This will be used for cheese states
+	local function cheeseChangeState(data: { NewState: string }, ctx: ServerTypes.AbilityContext)
+		petComponent = CharacterWorld:get(actor, ServerComponents.Pet) :: ServerComponents.Pet
+		ctx.StopAbility();
+
+		petComponent.PetState = if data.NewState == "Idle" then "Idle" elseif data.NewState == "Free" then "Free" else "Dead"
+--		print("[Server-Cream] Cheese changed state to: ", petComponent.PetState)
+		CharacterWorld:set(actor, ServerComponents.Pet, petComponent)
+	end
+
+	AbilityPacketsHandlerServer.CreateAbilityListener(characterObject, Network.packets.AbilityPacket_cheeseChangeState, AbilityConfig)(cheeseChangeState, abilityStop)
+
+
+	local function checkCheeseState(data: nil , ctx: ServerTypes.AbilityContext)
+		petComponent = CharacterWorld:get(actor, ServerComponents.Pet) :: ServerComponents.Pet
+		ctx.StopAbility();
+
+		local SendData = {}
+		SendData.IsCheeseAlive = if petComponent.PetState == "Dead" then false else true
+		Network.packets.sendCheeseState.sendTo(SendData, player)
+	end
+
+	AbilityPacketsHandlerServer.CreateAbilityListener(characterObject, Network.packets.AbilityPacket_checkCheeseState, AbilityConfig)(checkCheeseState, abilityStop)
 end
 
 --[[ Network.packets.Command.listen(function(Data, Player)

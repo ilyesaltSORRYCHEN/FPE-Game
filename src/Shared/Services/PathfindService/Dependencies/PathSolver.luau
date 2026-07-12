@@ -1,8 +1,7 @@
 --!native
 --!optimize 2
 --!strict
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ObjectPoolService = require(ReplicatedStorage.Shared.Services.ObjectPoolService.ObjectPoolService)
+local Octree = require(script.Parent.Octree)
 
 --[[
     Pathfinding Module used to extend PathfindingService to support 3-dimensional pathfinding (such as flying npcs)
@@ -14,6 +13,8 @@ local ObjectPoolService = require(ReplicatedStorage.Shared.Services.ObjectPoolSe
 
 local Solver = {}
 
+const DEBUG = true
+
 local function manhattanDist(v1: Vector3, v2: Vector3): number
 	return math.abs(v1.X - v2.X) + math.abs(v1.Y - v2.Y) + math.abs(v1.Z - v2.Z)
 end
@@ -24,8 +25,8 @@ local function heuristic(nodePos: Vector3, endPos: Vector3)
 end
 
 -- Used to divide the world into grids
-local function getGridPosition(pos: Vector3, gridSize: number): Vector3
-	return Vector3.new(math.ceil(pos.X/gridSize), math.ceil(pos.Y/gridSize), math.ceil(pos.Z/gridSize))
+local function getGridPosition(pos: Vector3, resolution: number): Vector3
+	return Vector3.new(math.ceil(pos.X/resolution), math.ceil(pos.Y/resolution), math.ceil(pos.Z/resolution))
 end
 
 -- Constructing a path in reverse order
@@ -123,62 +124,11 @@ local function popNode(idList: {number}, costList: {number}): number? -- rn only
 	return top
 end
 
-type Graph = {
-    Size: Vector3,
-    Resolution: number,
-    Nodes: {number}
-}
+function Solver.CreateGraph(mapContainer: Instance, graphCenterPos: Vector3, graphSideLength: number): Octree.Octree
+	local mapOctree = Octree.new(graphCenterPos, graphSideLength)
+	Octree.InsertParts(mapOctree, mapContainer:QueryDescendants("BasePart") :: {BasePart})
 
-function Solver.CreateGraph(mapContainer: Instance, centerPos: Vector3, size: Vector3, resolution: number): Graph
-	size = Vector3.new(math.round(size.X), math.round(size.Y), math.round(size.Z))
-
-    local halfSize = size/2
-    local corner1 = getGridPosition(centerPos - halfSize, resolution)
-    local corner2 = getGridPosition(centerPos + halfSize, resolution)
-	
-	local nodes = table.create(math.abs(corner1.X - corner2.X) * math.abs(corner1.Y - corner2.Y) * math.abs(corner1.Z - corner2.Z), 0)
-	
-	local nodeFolder = Instance.new("Folder", workspace)
-
-	local nodeParams = OverlapParams.new()
-	nodeParams.FilterType = Enum.RaycastFilterType.Include
-	nodeParams.FilterDescendantsInstances = {nodeFolder}
-
-	local nodeReference = Instance.new("Part")
-	nodeReference.Anchored = true
-	nodeReference.CanQuery = false
-	nodeReference.Size = Vector3.new(resolution, resolution, resolution)
-	nodeReference.Transparency = 1
-
-	local poolId = ObjectPoolService.CreatePool(nodeReference, 100, nil, nodeFolder)
-
-	for _, part in mapContainer:QueryDescendants("BasePart") do
-		if not part.CanCollide then continue end
-		local partPos = part.Position
-		local partHalfSize = part.ExtentsSize/2
-
-		-- Eventually will be extended to support all common shape types
-		if part:IsA("Part") and part.Shape == Enum.PartType.Block then
-			
-		end
-		local partCorner1 = getGridPosition(partPos - partHalfSize, resolution)
-		local partCorner2 = getGridPosition(partPos + partHalfSize, resolution)
-		for x = partCorner1.X, partCorner2.X do
-			for y = partCorner1.Y, partCorner2.Y do
-				for z = partCorner1.Z, partCorner2.Z do
-					local nodePart = ObjectPoolService.GetObjectFromPool(poolId) :: BasePart
-					nodePart.Position = Vector3.new(x, y, z) * resolution
-				end
-			end
-		end
-		-- TODO: continue
-	end
-	ObjectPoolService.DestroyPool(poolId, true)
-    return {
-        Size = size,
-        Resolution = resolution,
-        Nodes = nodes
-    }
+	return mapOctree
 end
 
 --[[
@@ -186,13 +136,14 @@ end
 	@method Solve
 	@within PathSolver
 
+	@param graph Octree -- The graph of the map used to identify occupied spaces
 	@param startPos Vector3 -- The starting position
 	@param endPos Vector3 -- The end position
     @param nodeSize number -- This determines the size of the grid. Make sure it closely matches the agent's size
 
     @returns {Vector3}? -- Will return nil if no path is found. If a path is found, it will return the path in order from last position to the start position, so please iterate in the opposite way.
 ]]
-function Solver.Solve(startPos: Vector3, endPos: Vector3, nodeSize: number): {Vector3}?
+function Solver.Solve(graph: Octree.Octree, startPos: Vector3, endPos: Vector3, nodeSize: number): {Vector3}?
 	local NodeId = 1 -- unique number identifier for every node
 
 	local originEndPos = endPos -- for a small usecase
@@ -259,9 +210,7 @@ function Solver.Solve(startPos: Vector3, endPos: Vector3, nodeSize: number): {Ve
 
 			local tentativeScore = lowestGCost + manhattanDist(lowestCostNodePos, neighborPos)
 
-			if not idToG[neighborId] then
-				idToG[neighborId] = tentativeScore
-			elseif tentativeScore >= manhattanDist(startPos, neighborPos) then
+			if idToG[neighborId] and tentativeScore >= manhattanDist(startPos, neighborPos) then
 				continue
 			end
 

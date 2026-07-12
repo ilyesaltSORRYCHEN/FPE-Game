@@ -163,8 +163,6 @@ Network.packets.HealingPrayer.listen(function(Data, Player)
 	local TargetRoot = TargetCharacter:FindFirstChild("HumanoidRootPart") :: BasePart
 	if not TargetRoot or not TargetHumanoid then return end
 
-	print("[Server] Used ability HealingPrayer. Heal started")
-
 	Root.CFrame = CFrame.lookAt(Root.Position, TargetRoot.Position)
 
 	CreateVFXHealingPrayer(Root, TargetRoot, Player)

@@ -112,7 +112,7 @@ MetalSonicInit["Charge"]   = function(metalSonic : MetalSonic)
 
 	stateMachine.OnSwitched:Once(function()
 		print(stateMachine:IsState("Idle"))
-		stateMachine:Switch("Ability", Data.Charge.State)
+		stateMachine:Switch("Ability", chargeData.State)
 		-- Disconnect the windup and cancel connections to remove the windup effect
 		-- and prevent a player from canceling after the velocity starts
 		_cancelchargewindup:Disconnect()
@@ -136,6 +136,7 @@ MetalSonicInit["Charge"]   = function(metalSonic : MetalSonic)
 		TurningToMouse = true
 		_chargemain = RunService.RenderStepped:Connect(function(dt)
 			humanoid:Move(root.CFrame.LookVector * 150, false)
+			
 			
 			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and overdriveActive then
 				currentYSpeed = math.min(currentYSpeed + CONFIG.ODC_ACCELERATE * dt, CONFIG.ODC_SPEED_Y)
@@ -210,7 +211,6 @@ MetalSonicInit["Charge"]   = function(metalSonic : MetalSonic)
 				_chargemain:Disconnect()
 				overdriveActive = false
 				humanoid.WalkSpeed = savedWalkSpeed ---set the walkspeed back to what it was before	
-				print(`returned walkspeed`)		
 				-- ChargeZoom:Destroy()
 				---speedMultiplier:RemoveMultiplier("ChargeZoom")
 				Utilities.SetModelProperties(character, "Massless", false, "BasePart")

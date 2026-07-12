@@ -59,8 +59,11 @@ local Passives = {
 	IsGliding = false :: boolean;
 	AdrenalineHeal = 0 :: number;
 	NbChargeAdrenaline = CONFIG.ADRENALINE_NB_CHARGE :: number;
+	NbChargeCommandHeal = CONFIG.COMMAND_HEAL_NB_CHARGE :: number;
+	NbLifeCheese = CONFIG.CHEESE_NB_LIFE :: number;
 	CheeseHeal = 0 :: number;
-	MovementContributions = {}
+	MovementContributions = {};
+	CreamObject = nil :: ClientCreamObject?
 }
 
 local TurningToMouse = false
@@ -243,11 +246,13 @@ local CreamInit = {
 				-- 	NewCheesePosition = nil,
 				-- 	Heal = true
 				-- })
-				AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Command, characterClassObject)({
-					TargetInstance = MousePosition.Instance,
-					NewCheesePosition = MousePosition.Position,
-					Heal = true
-				})
+				if Passives.NbChargeCommandHeal > 0 then
+					AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_Command, characterClassObject)({
+						TargetInstance = MousePosition.Instance,
+						NewCheesePosition = MousePosition.Position,
+						Heal = true
+					})
+				end
 			end
 			--Network.packets.Command.send(SendData, Player) Commented out by memes (you probably don't want to send this every input)
 		end)
@@ -348,7 +353,7 @@ function CreamInit:UseAbility(characterClassObject : ClientCreamObject, abilityN
 	end;
 end;
 
-function Passives:HealingCheck()
+function Passives:ServerCallListens()
 	Network.packets.ServerHeal.listen(function(Data)
 		if Passives.NbChargeAdrenaline <= 0 then
 			Passives.AdrenalineHeal += Data.HealAmount
@@ -357,8 +362,35 @@ function Passives:HealingCheck()
 				Passives.AdrenalineHeal = 0
 			end
 		end
-		-- TODO: only if cheese is dead
-		Passives.CheeseHeal += Data.HealAmount
+
+		if not Passives.CreamObject then warn("[Cream] CreamObject wasn't set in passives") return end
+		Network.packets.sendCheeseState.listenOnce(function(data)
+			Passives.IsCheeseAlive = data.IsCheeseAlive
+		end)
+		AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_checkCheeseState, Passives.CreamObject)(nil)
+
+		task.wait(0.5)
+
+		if not Passives.IsCheeseAlive and Passives.NbLifeCheese > 0 then
+			Passives.CheeseHeal += Data.HealAmount
+			if Passives.CheeseHeal >= 100 then
+				Passives.CheeseHeal = 0
+				Passives.NbLifeCheese -= 1
+				Passives.IsCheeseAlive = true
+				AbilityPacketsHandler.FireAbility(Network.packets.AbilityPacket_cheeseChangeState, Passives.CreamObject)({
+					NewState = "Idle"
+				})
+			end
+		end
+	end)
+
+	Network.packets.RemoveCommandHealCharge.listen(function(Data)
+		Passives.NbChargeCommandHeal -= 1
+
+		-- TEMPORARY CD HANDLER FOR COMMAND HEAL CHARGES
+		task.delay(CONFIG.COMMAND_HEAL_CD, function()
+			Passives.NbChargeCommandHeal += 1
+		end)
 	end)
 end
 
@@ -394,7 +426,6 @@ function Passives:UpdateGliding(character : Model, root : BasePart, Velocity : B
 		else
 			Velocity.Velocity = Velocity.Velocity:Lerp(TargetVelocity, alpha)
 		end
-		print(Velocity.Velocity)
 	end
 end
 
@@ -463,7 +494,8 @@ function CreamInit:Init(characterClassObject : ClientCreamObject, animationTrack
 	
 	-- Passives init
 	Passives:Glide(Root, animationTracks.Moveset.Glide, self.Connections)
-	Passives:HealingCheck()
+	Passives.CreamObject = characterClassObject
+	Passives:ServerCallListens()
 	
 	Network.packets.cheese_init.send(nil, Player)
 

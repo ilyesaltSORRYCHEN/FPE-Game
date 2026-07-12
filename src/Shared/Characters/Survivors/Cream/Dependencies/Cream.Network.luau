@@ -14,11 +14,25 @@ local success, CreamPackets = pcall(function()
 					["cheese_init"] = Bytenet.definePacket({
 						value = Bytenet.nothing;
 					});
+					["RemoveCommandHealCharge"] = Bytenet.definePacket({
+						value = Bytenet.nothing;
+					});
+					["sendCheeseState"] = Bytenet.definePacket({
+						value = Bytenet.struct({
+							IsCheeseAlive = Bytenet.bool;
+						})
+					});
+					["AbilityPacket_checkCheeseState"] = AbilityPacketsHandler.CreateAbilityPacket(
+						Bytenet.nothing
+					);
+					["AbilityPacket_cheeseChangeState"] = AbilityPacketsHandler.CreateAbilityPacket(Bytenet.struct({
+						NewState = Bytenet.string;
+					}));
 					["AbilityPacket_Command"] = AbilityPacketsHandler.CreateAbilityPacket(Bytenet.struct({
 						TargetInstance = Bytenet.inst :: BasePart;
 						NewCheesePosition = Bytenet.optional(Bytenet.vec3);
 						Heal = Bytenet.bool;
-					})),
+					}));
 					["Command"] = Bytenet.definePacket({
 						value = Bytenet.struct({
 							TargetInstance = Bytenet.inst :: BasePart;

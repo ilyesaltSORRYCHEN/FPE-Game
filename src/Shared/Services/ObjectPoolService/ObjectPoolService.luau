@@ -42,6 +42,7 @@ function ObjectPool.CreatePool(instanceReference: Model | BasePart, size: number
     Pools[currentPoolId] = {
         InstanceReference = instanceReference,
         InstanceArray = instances,
+        InstancesUsedSet = {},
         Container = container :: Instance
     }
     PoolId += 1
@@ -53,13 +54,14 @@ function ObjectPool.GetObjectFromPool(poolId: number): Model | BasePart
     local pool = Pools[poolId]
 
     local instanceArray = pool.InstanceArray
+    local instanecUsedSet = pool.InstancesUsedSet
 
     local index = #instanceArray
     
     if index == 0 then
         local instance = pool.InstanceReference:Clone()
         instance:PivotTo(FAR_CFRAME)
-        instance.Parent = workspace
+        instance.Parent = pool.Container
 
         local callback = PoolCallbacks[poolId]
         if callback then
@@ -74,6 +76,7 @@ function ObjectPool.GetObjectFromPool(poolId: number): Model | BasePart
     end
     local instance = instanceArray[index]
     table.remove(instanceArray, index)
+    instanecUsedSet[instance] = true
     return instance
 end
 
@@ -88,14 +91,27 @@ function ObjectPool.ReturnObjectToPool(poolId: number, instance: Model | BasePar
 
     (instance :: BasePart):PivotTo(FAR_CFRAME)
     table.insert(pool.InstanceArray, instance)
+    pool.InstancesUsedSet[instance] = nil
 end
 
-function ObjectPool.DestroyPool(poolId: number, destroyContainer: boolean?)
+function ObjectPool.ReturnAllObjectsToPool(poolId: number)
     local pool = Pools[poolId]
-    if destroyContainer then
-        pool.Container:Destroy()
-    else
+    local instancesUsedSet = pool.InstancesUsedSet
+
+    for instance in instancesUsedSet do
+        (instance :: BasePart):PivotTo(FAR_CFRAME) -- might eventually use :BulkMoveTo
+        table.insert(pool.InstanceArray, instance)
+    end
+
+    table.clear(instancesUsedSet)
+end
+
+function ObjectPool.DestroyPool(poolId: number, keepContainer: boolean?)
+    local pool = Pools[poolId]
+    if keepContainer then
         pool.Container:ClearAllChildren()
+    else
+        pool.Container:Destroy()
     end
     Pools[poolId] = nil
     PoolCallbacks[poolId] = nil

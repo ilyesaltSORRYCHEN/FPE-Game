@@ -110,10 +110,11 @@ function AbilityUtilities.Heal(victim : Model, healAmount : number, healSound : 
 	if hum then
 		Utilities:Flash(victim, HEALING_FLASH)
 		SoundUtilities.PlaySound(root, healSound, true)
-		local res = math.min(hum.Health + healAmount, hum.MaxHealth)
-		hum.Health = res
-		return res
-	end;
+		local healedAmount = math.min(healAmount, hum.MaxHealth - hum.Health)
+		hum.Health = math.min(hum.Health + healAmount, hum.MaxHealth)
+		return healedAmount
+	end
+	return 0
 end;
 
 
