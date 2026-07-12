@@ -1,5 +1,0 @@
-local Inventory = {}
-
-
-
-return Inventory
